@@ -75,6 +75,23 @@ func Run(path string, noConfig bool) error {
 		return fmt.Errorf("failed to initialize UI: %w", err)
 	}
 
+	// A modal dialog centers on its transient parent, so the Flatpak warning has to wait
+	// until the window manager has placed the main window. Connecting before Show keeps the
+	// first map-event from being missed; the idle then runs after pending configure events,
+	// when the parent has its final geometry. The startup autofill shares the idle so it
+	// stays ordered after the warning, as it was before the warning moved off the init path.
+	var mapHandle glib.SignalHandle
+
+	mapHandle = app.window.Connect("map-event", func(_ *gtk.Window, _ *gdk.Event) bool {
+		app.window.HandlerDisconnect(mapHandle)
+		widgets.IdleAdd(app.window, func() {
+			app.showFlatpakWarningIfNeeded()
+			app.fillTabAndSwitch(path)
+		})
+
+		return false
+	})
+
 	app.window.Show()
 
 	// Open-document callbacks (double-click, "Open With", Dock drops) are dispatched by
@@ -86,13 +103,6 @@ func Run(path string, noConfig bool) error {
 			// minimized window; Present deiconifies and raises it.
 			app.window.Present()
 		})
-	})
-
-	// IdleAdd fires inside gtk.Main iteration; keeping the warning + autofill off the init path
-	// also lets widgets.IdleAdd drop the callback if the window is already in destruction.
-	widgets.IdleAdd(app.window, func() {
-		app.showFlatpakWarningIfNeeded()
-		app.fillTabAndSwitch(path)
 	})
 
 	shutdown.AddCallback(func() error {
