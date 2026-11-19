@@ -6,13 +6,6 @@ import (
 	"github.com/gotk3/gotk3/gtk"
 )
 
-// dialogInset is the content and action-row inset shared by the custom dialogs;
-// dialogButtonGap is the space between the action buttons.
-const (
-	dialogInset     = 8
-	dialogButtonGap = 8
-)
-
 // pinDialogRowSpacing pins only the bottom action row, leaving the theme's content padding
 // intact. The action-area border is an outer margin inside the content area, so matching it
 // to the content box's own inset aligns the buttons with the dialog content; a direct
