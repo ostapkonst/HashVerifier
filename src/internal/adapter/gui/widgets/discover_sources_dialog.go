@@ -65,6 +65,8 @@ func NewDiscoverSourcesDialog(parent *gtk.Window, title string, current Discover
 		MustWidget("Dialog", "NewDiscoverSourcesDialog", err)
 	}
 
+	pinDialogRowSpacing(dialog, dialogInset)
+
 	success := false
 	defer func() {
 		if !success {
@@ -84,7 +86,7 @@ func NewDiscoverSourcesDialog(parent *gtk.Window, title string, current Discover
 	}
 
 	// The action area is a child of this box, so the spacing also covers the gap to the dialog buttons.
-	contentArea.SetSpacing(8)
+	contentArea.SetSpacing(dialogInset)
 
 	store, err := gtk.ListStoreNew(glib.TYPE_STRING, glib.TYPE_STRING)
 	if err != nil {
@@ -135,18 +137,18 @@ func NewDiscoverSourcesDialog(parent *gtk.Window, title string, current Discover
 		"<small>Drag and drop files or folders here to add them.\n" +
 			tableSelectionHint + "</small>",
 	)
-	hintLabel.SetMarginStart(8)
-	hintLabel.SetMarginEnd(8)
+	hintLabel.SetMarginStart(dialogInset)
+	hintLabel.SetMarginEnd(dialogInset)
 	hintLabel.SetHAlign(gtk.ALIGN_START)
 	contentArea.PackStart(hintLabel, false, false, 0)
 
-	bottomBox, err := gtk.BoxNew(gtk.ORIENTATION_HORIZONTAL, 8)
+	bottomBox, err := gtk.BoxNew(gtk.ORIENTATION_HORIZONTAL, dialogButtonGap)
 	if err != nil {
 		MustWidget("Box", "NewDiscoverSourcesDialog", err)
 	}
 
-	bottomBox.SetMarginStart(8)
-	bottomBox.SetMarginEnd(8)
+	bottomBox.SetMarginStart(dialogInset)
+	bottomBox.SetMarginEnd(dialogInset)
 
 	addFolderBtn, err := gtk.ButtonNewWithLabel("Add Folder…")
 	if err != nil {
@@ -606,8 +608,8 @@ func newSectionFrame(title string) (*gtk.Frame, error) {
 	frame.SetLabelWidget(label)
 	frame.SetShadowType(gtk.SHADOW_NONE)
 	frame.SetLabelAlign(0, 0.5)
-	frame.SetMarginStart(8)
-	frame.SetMarginEnd(8)
+	frame.SetMarginStart(dialogInset)
+	frame.SetMarginEnd(dialogInset)
 
 	return frame, nil
 }

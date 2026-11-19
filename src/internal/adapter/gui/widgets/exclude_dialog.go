@@ -52,6 +52,8 @@ func NewExcludeDialog(parent *gtk.Window, title, inputDir, outputFile string, ex
 		MustWidget("Dialog", "NewExcludeDialog", err)
 	}
 
+	pinDialogRowSpacing(dialog, dialogInset)
+
 	success := false
 	defer func() {
 		if !success {
@@ -71,7 +73,7 @@ func NewExcludeDialog(parent *gtk.Window, title, inputDir, outputFile string, ex
 	}
 
 	// The action area is a child of this box, so the spacing also covers the gap to the dialog buttons.
-	contentArea.SetSpacing(8)
+	contentArea.SetSpacing(dialogInset)
 
 	store, err := gtk.ListStoreNew(
 		glib.TYPE_BOOLEAN, glib.TYPE_STRING, glib.TYPE_STRING, glib.TYPE_STRING,
@@ -125,18 +127,18 @@ func NewExcludeDialog(parent *gtk.Window, title, inputDir, outputFile string, ex
 	}
 
 	hintLabel.SetMarkup("<small>" + tableSelectionHint + "</small>")
-	hintLabel.SetMarginStart(8)
-	hintLabel.SetMarginEnd(8)
+	hintLabel.SetMarginStart(dialogInset)
+	hintLabel.SetMarginEnd(dialogInset)
 	hintLabel.SetHAlign(gtk.ALIGN_START)
 	contentArea.PackStart(hintLabel, false, false, 0)
 
-	bottomBox, err := gtk.BoxNew(gtk.ORIENTATION_HORIZONTAL, 8)
+	bottomBox, err := gtk.BoxNew(gtk.ORIENTATION_HORIZONTAL, dialogButtonGap)
 	if err != nil {
 		MustWidget("Box", "NewExcludeDialog", err)
 	}
 
-	bottomBox.SetMarginStart(8)
-	bottomBox.SetMarginEnd(8)
+	bottomBox.SetMarginStart(dialogInset)
+	bottomBox.SetMarginEnd(dialogInset)
 
 	excludeAllBtn, err := gtk.ButtonNewWithLabel("Exclude All")
 	if err != nil {

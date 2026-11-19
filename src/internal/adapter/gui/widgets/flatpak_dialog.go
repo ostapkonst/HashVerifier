@@ -18,6 +18,8 @@ func ShowFlatpakSandboxWarningDialog(parent *gtk.Window) bool {
 	}
 	defer dialog.Destroy()
 
+	pinDialogRowSpacing(dialog, flatpakDialogInset)
+
 	dialog.SetTitle("Flatpak Sandbox Warning")
 	dialog.SetTransientFor(parent)
 	dialog.SetModal(true)
@@ -29,15 +31,15 @@ func ShowFlatpakSandboxWarningDialog(parent *gtk.Window) bool {
 		MustWidget("ContentArea", "ShowFlatpakSandboxWarningDialog", err)
 	}
 
-	vbox, err := gtk.BoxNew(gtk.ORIENTATION_VERTICAL, 15)
+	vbox, err := gtk.BoxNew(gtk.ORIENTATION_VERTICAL, flatpakDialogInset)
 	if err != nil {
 		MustWidget("Box", "ShowFlatpakSandboxWarningDialog", err)
 	}
 
-	vbox.SetMarginStart(15)
-	vbox.SetMarginEnd(15)
-	vbox.SetMarginTop(15)
-	vbox.SetMarginBottom(10)
+	vbox.SetMarginStart(flatpakDialogInset)
+	vbox.SetMarginEnd(flatpakDialogInset)
+	vbox.SetMarginTop(flatpakDialogInset)
+	vbox.SetMarginBottom(flatpakDialogInset)
 
 	messageLabel, err := gtk.LabelNew("")
 	if err != nil {
