@@ -9,6 +9,9 @@ import (
 	"github.com/ostapkonst/HashVerifier/internal/platform/flatpak"
 )
 
+// flatpakContentGap separates the warning text from the suppression checkbox.
+const flatpakContentGap = 14
+
 // ShowFlatpakSandboxWarningDialog explains Flatpak sandbox limits and returns true iff the
 // user accepts AND opts to suppress it.
 func ShowFlatpakSandboxWarningDialog(parent *gtk.Window) bool {
@@ -18,7 +21,7 @@ func ShowFlatpakSandboxWarningDialog(parent *gtk.Window) bool {
 	}
 	defer dialog.Destroy()
 
-	pinDialogRowSpacing(dialog, flatpakDialogInset)
+	pinDialogRowSpacing(dialog, dialogInset)
 
 	dialog.SetTitle("Flatpak Sandbox Warning")
 	dialog.SetTransientFor(parent)
@@ -31,15 +34,15 @@ func ShowFlatpakSandboxWarningDialog(parent *gtk.Window) bool {
 		MustWidget("ContentArea", "ShowFlatpakSandboxWarningDialog", err)
 	}
 
-	vbox, err := gtk.BoxNew(gtk.ORIENTATION_VERTICAL, flatpakDialogInset)
+	vbox, err := gtk.BoxNew(gtk.ORIENTATION_VERTICAL, flatpakContentGap)
 	if err != nil {
 		MustWidget("Box", "ShowFlatpakSandboxWarningDialog", err)
 	}
 
-	vbox.SetMarginStart(flatpakDialogInset)
-	vbox.SetMarginEnd(flatpakDialogInset)
-	vbox.SetMarginTop(flatpakDialogInset)
-	vbox.SetMarginBottom(flatpakDialogInset)
+	vbox.SetMarginStart(dialogInset)
+	vbox.SetMarginEnd(dialogInset)
+	vbox.SetMarginTop(dialogInset)
+	vbox.SetMarginBottom(dialogInset)
 
 	messageLabel, err := gtk.LabelNew("")
 	if err != nil {

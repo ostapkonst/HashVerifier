@@ -6,13 +6,11 @@ import (
 	"github.com/gotk3/gotk3/gtk"
 )
 
-// dialogInset is the content and action-row inset shared by the list dialogs;
-// flatpakDialogInset is the wider inset used by the Flatpak warning dialog;
+// dialogInset is the content and action-row inset shared by the custom dialogs;
 // dialogButtonGap is the space between the action buttons.
 const (
-	dialogInset        = 8
-	flatpakDialogInset = 12
-	dialogButtonGap    = 8
+	dialogInset     = 8
+	dialogButtonGap = 8
 )
 
 // pinDialogRowSpacing pins only the bottom action row, leaving the theme's content padding
