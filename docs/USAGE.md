@@ -30,7 +30,7 @@ The window has four tabs:
 
 - **Generate** — pick an input directory and output checksum file; the options cover the same ground as the `generate` CLI flags (follow symlinks, sort paths, flat paths, skip hidden, algorithm, exclude), though algorithm selection and exclude granularity differ (see the notes below); an overwrite always asks for confirmation.
 - **Verify** — pick a checksum file and verify the files it references.
-- **Hash** — hash a single file with one or more algorithms, with optional export. Every supported algorithm is listed in the table; the checked ones come from the `hash.algorithms` setting. A file whose name carries an embedded CRC-32 (e.g. `movie [1a2b3c4d].mkv`) has the CRC-32 row checked automatically and the checksum from its name placed into the search field when the file is picked with *Browse*, dropped onto the window, or opened from the launcher — the choice is saved, so it stays checked afterwards. The search field turns green when a computed hash matches it and red when hashes were computed but none of them matches; a file without an embedded checksum leaves the field unchanged.
+- **Hash** — hash a single file with one or more algorithms, with optional export. Every supported algorithm is listed in the table; the checked ones come from the `hash.algorithms` setting. A file whose name carries an embedded checksum under the configured `discover.sources_dialog.name_format` (default: `movie [1a2b3c4d].mkv`) has the CRC-32 row checked automatically and the checksum from its name placed into the search field when the file is picked with *Browse*, dropped onto the window, or opened from the launcher — the choice is saved, so it stays checked afterwards. The search field turns green when a computed hash matches it and red when hashes were computed but none of them matches; a file without an embedded checksum leaves the field unchanged. If the configured format is invalid, the lookup is skipped and a warning is logged.
 - **Discover** — scan files and directories for CRC-32 checksums embedded in names, then report, add, fix, or remove them.
 
 The active tab, window geometry, and column layout are saved automatically. Tab order is read from `window.tab_order` in `settings.yaml`.
@@ -133,17 +133,27 @@ Use `--no-config` (or `HASHVERIFIER_NO_CONFIG=1`) for reproducible behavior in s
 ./hashverifier --no-config discover ./dir
 ```
 
-Scans files and directories for CRC-32 checksums embedded in file names (e.g. `filename [1a2b3c4d].ext`). Every file the discovery walk yields is listed; `--files-to-scan` selects the files the run processes and `--action` selects what it does with them. The defaults (`with_checksum`, `report_only`) verify checksum-bearing names and report everything else as `SKIPPED`. For a symlink the checksum is read from the link's own name — the name you point at — never the target's name. Sources may be files, directories, or both, mixed.
+Scans files and directories for checksums embedded in file names according to the configured name format (default: `filename [1a2b3c4d].ext`). Every file the discovery walk yields is listed; `--files-to-scan` selects the files the run processes and `--action` selects what it does with them. The defaults (`with_checksum`, `report_only`) verify checksum-bearing names and report everything else as `SKIPPED`. For a symlink the checksum is read from the link's own name — the name you point at — never the target's name. Sources may be files, directories, or both, mixed.
 
 **Files to scan:**
 
 | Value | Selected files |
 |-------|----------------|
-| `with_checksum` | Names that embed a CRC-32 |
+| `with_checksum` | Names that match the configured name format |
 | `all` | Every file |
-| `without_checksum` | Names that do not embed a CRC-32 |
+| `without_checksum` | Names that do not match the configured name format |
 
 `--files-to-scan` defaults to `discover.sources_dialog.files_to_scan` (`with_checksum`). The value must be spelled exactly as listed above; an unknown spelling is rejected with the list of valid values.
+
+**Name format.** `--name-format` (default from `discover.sources_dialog.name_format`) controls how the checksum is laid out in the file name. The default `%FILENAME [%HASH]%DOTEXT` keeps the historical bracketed layout. Placeholders:
+
+| Placeholder | Meaning |
+|-------------|---------|
+| `%FILENAME` | Stem: the base name without its final extension |
+| `%HASH` | CRC-32 checksum (8 hex characters) |
+| `%DOTEXT` | Extension including its leading dot (empty when the name has none) |
+
+Each placeholder must appear exactly once, `%DOTEXT` must be last, and the format must not contain `/`, `\`, or NUL. A dotfile such as `.hidden` is treated as extensionless; `archive.tar.gz` splits into `archive.tar` + `.gz`. A format that places text before `%FILENAME` makes a leading-dot name start with that text, so its dot suffix is then treated as an extension. Names that do not match the configured format are treated as having no embedded checksum; changing the format does not migrate existing names automatically. The Discover dialog disables its action button while the field is invalid, and an invalid value in `settings.yaml` is reset to the default when the file is loaded.
 
 **Checksum actions:**
 
@@ -177,7 +187,7 @@ Each file receives one status:
 
 `SKIPPED` is informational and never counts as a failure. Its reason is shown in the `Note` column, which the GUI renders as a sentence ("No embedded checksum."); the CLI logs the same text verbatim as `note=`. The `error=` field in a CLI log is reserved for `FAILED` rows.
 
-**Renaming.** `add_missing` inserts ` [crc]` before the final extension (`clip.mkv` → `clip [1a2b3c4d].mkv`; a dotfile such as `.hidden` is treated as extensionless). `add_or_fix` replaces the checksum in place (`clip [deadbeef].mkv` → `clip [1a2b3c4d].mkv`). `remove` deletes the checksum and the spaces before it (`clip [1a2b3c4d].mkv` → `clip.mkv`). A successful rename updates the listed path; the `Note` column records the change (`added [crc]`, `fixed [old] → [new]`, or `removed [old]`). The GUI capitalizes the note and adds a period; the CLI logs it verbatim as `note=`. `add_missing` on an existing mismatch reports `MISMATCH` with the note `mismatch not fixed (Add missing)`.
+**Renaming.** `add_missing` applies the configured format to a name without a checksum (`clip.mkv` → `clip [1a2b3c4d].mkv` with the default format). `add_or_fix` keeps the parsed stem and extension and rewrites the checksum in place (`clip [deadbeef].mkv` → `clip [1a2b3c4d].mkv`). `remove` strips the formatted checksum and keeps the plain `stem + extension` (`clip [1a2b3c4d].mkv` → `clip.mkv`). A successful rename updates the listed path; the `Note` column records the change (`added [crc]`, `fixed [old] → [new]`, or `removed [old]`). The GUI capitalizes the note and adds a period; the CLI logs it verbatim as `note=`. `add_missing` on an existing mismatch reports `MISMATCH` with the note `mismatch not fixed (Add missing)`.
 
 When the run renames a file listed as an explicit source, the source list follows the new name, so a repeated run scans the renamed file instead of rejecting the old path as unavailable. A source that fails to rename keeps its old name — the file itself is still there.
 

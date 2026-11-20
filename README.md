@@ -14,7 +14,7 @@ A cross-platform checksum generation and verification tool with both CLI and GTK
 - **Progress Tracking** — Live progress in the GUI for every operation; per-file status lines in the CLI
 - **Speed Tracking** — Live hashing speed in the GUI for directory scans and verification
 - **Symbolic Link Support** — Walks symbolic links (including NTFS junctions)
-- **Embedded Checksums** — Discover, verify, add, fix, or remove CRC-32 checksums in file names
+- **Embedded Checksums** — Discover, verify, add, fix, or remove CRC-32 checksums in file names with a configurable name format
 - **UTF-8 Encoding** — All checksum files are saved in UTF-8 encoding
 - **Persistent Settings** — GUI preferences and column order are saved automatically
 

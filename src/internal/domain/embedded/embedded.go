@@ -1,59 +1,233 @@
-// Package embedded parses and rewrites the bracketed CRC-32 checksum convention in file names
-// (e.g. filename [1a2b3c4d].ext) for the discover flow.
+// Package embedded parses and rewrites checksum-bearing file names according to a configurable
+// layout; the default is the bracketed convention (e.g. filename [1a2b3c4d].ext). The embedded
+// checksum is CRC-32 (8 hex digits).
 package embedded
 
 import (
+	"errors"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
 )
 
-// checksumRe matches a name carrying a bracketed 8-hex CRC-32; the leading group is greedy so the
-// last bracketed checksum wins when several appear.
-var checksumRe = regexp.MustCompile(`^(.*)\[([0-9a-fA-F]{8})\](.*)$`)
+// Name-format placeholders: the stem, the checksum, and the extension with its leading dot.
+const (
+	nameFormatFilename = "%FILENAME"
+	nameFormatHash     = "%HASH"
+	nameFormatDotExt   = "%DOTEXT"
+)
 
-// Checksum returns the CRC-32 embedded in name, spelled as the name spells it, and reports
-// whether the name carries one at all.
-func Checksum(name string) (string, bool) {
-	m := checksumRe.FindStringSubmatch(name)
-	if m == nil {
-		return "", false
-	}
+// DefaultNameFormat is the layout of a checksum-bearing file name: %FILENAME is the stem
+// (base name without the extension), %HASH the CRC-32 checksum, and %DOTEXT the extension
+// including its leading dot (empty when the name has none).
+const DefaultNameFormat = nameFormatFilename + " [" + nameFormatHash + "]" + nameFormatDotExt
 
-	return m[2], true
+// ParsedName is a file name split according to a NameFormat.
+type ParsedName struct {
+	Stem     string
+	Checksum string
+	DotExt   string
 }
 
-// InsertChecksum appends a bracketed checksum before the final extension; a dotfile such as
-// ".hidden" has no extension for this purpose, so the checksum follows its whole name. The
-// caller must ensure name carries no checksum yet.
-func InsertChecksum(name, checksum string) string {
-	ext := filepath.Ext(name)
-	if ext == name {
-		ext = ""
-	}
-
-	return strings.TrimSuffix(name, ext) + " [" + checksum + "]" + ext
+// NameFormat is a compiled checksum-in-name layout, reused across a whole discovery run.
+type NameFormat struct {
+	raw         string
+	re          *regexp.Regexp
+	filenameIdx int
+	hashIdx     int
 }
 
-// ReplaceChecksum swaps the last bracketed checksum in place, preserving the surrounding text;
-// it reports false and returns name unchanged when the name carries no checksum.
-func ReplaceChecksum(name, checksum string) (string, bool) {
-	m := checksumRe.FindStringSubmatch(name)
-	if m == nil {
-		return name, false
+// CompileNameFormat validates format and prepares it for Parse; the returned value is safe to
+// reuse across names.
+func CompileNameFormat(format string) (NameFormat, error) {
+	if err := ValidateNameFormat(format); err != nil {
+		return NameFormat{}, err
 	}
 
-	return m[1] + "[" + checksum + "]" + m[3], true
+	prefix := strings.TrimSuffix(format, nameFormatDotExt)
+
+	re, filenameIdx, hashIdx, err := compileNameFormatRegex(prefix)
+	if err != nil {
+		return NameFormat{}, err
+	}
+
+	return NameFormat{
+		raw:         format,
+		re:          re,
+		filenameIdx: filenameIdx,
+		hashIdx:     hashIdx,
+	}, nil
 }
 
-// RemoveChecksum deletes the last bracketed checksum and the spaces separating it from the stem;
-// it reports false and returns name unchanged when the name carries no checksum. The result is
-// empty when the name consists of the checksum alone, so callers must reject an empty result.
-func RemoveChecksum(name string) (string, bool) {
-	m := checksumRe.FindStringSubmatch(name)
-	if m == nil {
-		return name, false
+// String returns the original layout used to compile f.
+func (f NameFormat) String() string {
+	return f.raw
+}
+
+// Parse matches name against f and reports whether it carries a checksum. The extension is
+// always split off first, so %DOTEXT must be the final element of the format.
+func (f NameFormat) Parse(name string) (ParsedName, bool) {
+	if f.re == nil {
+		return ParsedName{}, false
 	}
 
-	return strings.TrimRight(m[1], " ") + m[3], true
+	stemWithChecksum, dotExt := SplitName(name)
+
+	m := f.re.FindStringSubmatch(stemWithChecksum)
+	if m == nil {
+		return ParsedName{}, false
+	}
+
+	return ParsedName{
+		Stem:     m[f.filenameIdx],
+		Checksum: m[f.hashIdx],
+		DotExt:   dotExt,
+	}, true
+}
+
+// Format expands f with the supplied parts; the layout is assumed to be valid.
+func (f NameFormat) Format(stem, checksum, dotExt string) string {
+	return strings.NewReplacer(
+		nameFormatFilename, stem,
+		nameFormatHash, checksum,
+		nameFormatDotExt, dotExt,
+	).Replace(f.raw)
+}
+
+// Apply splits name into stem and extension, then formats it with checksum.
+func (f NameFormat) Apply(name, checksum string) string {
+	stem, dotExt := SplitName(name)
+
+	return f.Format(stem, checksum, dotExt)
+}
+
+// SplitName returns the stem and the extension with its leading dot; a dotfile such as ".hidden"
+// is treated as extensionless, matching the convention used by the checksum-in-name rewrites.
+func SplitName(name string) (stem, dotExt string) {
+	dotExt = filepath.Ext(name)
+	if dotExt == name {
+		dotExt = ""
+	}
+
+	return strings.TrimSuffix(name, dotExt), dotExt
+}
+
+// ValidateNameFormat reports whether format can lay out a checksum-bearing name: it must be
+// non-empty, contain %FILENAME, %HASH, and %DOTEXT exactly once, place %DOTEXT last, use only
+// known placeholders, and avoid path separators and NUL.
+func ValidateNameFormat(format string) error {
+	if strings.TrimSpace(format) == "" {
+		return errors.New("name format is empty")
+	}
+
+	if strings.ContainsAny(format, "/\\\x00") {
+		return errors.New("name format must not contain path separators or NUL")
+	}
+
+	if !strings.HasSuffix(format, nameFormatDotExt) {
+		return fmt.Errorf("%s must be the last element", nameFormatDotExt)
+	}
+
+	counts := make(map[string]int, 3)
+	filenamePos, dotExtPos := -1, -1
+
+	for i := 0; i < len(format); i++ {
+		if format[i] != '%' {
+			continue
+		}
+
+		switch {
+		case strings.HasPrefix(format[i:], nameFormatFilename):
+			counts[nameFormatFilename]++
+
+			if filenamePos < 0 {
+				filenamePos = i
+			}
+
+			i += len(nameFormatFilename) - 1
+		case strings.HasPrefix(format[i:], nameFormatHash):
+			counts[nameFormatHash]++
+			i += len(nameFormatHash) - 1
+		case strings.HasPrefix(format[i:], nameFormatDotExt):
+			counts[nameFormatDotExt]++
+
+			if dotExtPos < 0 {
+				dotExtPos = i
+			}
+
+			i += len(nameFormatDotExt) - 1
+		default:
+			return fmt.Errorf("unknown placeholder at position %d", i)
+		}
+	}
+
+	for _, token := range []string{nameFormatFilename, nameFormatHash, nameFormatDotExt} {
+		if counts[token] != 1 {
+			return fmt.Errorf("%s must appear exactly once", token)
+		}
+	}
+
+	if dotExtPos < filenamePos {
+		return fmt.Errorf("%s must follow %s", nameFormatDotExt, nameFormatFilename)
+	}
+
+	return nil
+}
+
+// compileNameFormatRegex turns the part before %DOTEXT into an anchored regexp with named
+// captures; %FILENAME is greedy so the last checksum-shaped text in a prefix wins.
+func compileNameFormatRegex(prefix string) (*regexp.Regexp, int, int, error) {
+	var b strings.Builder
+
+	b.WriteString("(?s)^")
+
+	for i := 0; i < len(prefix); {
+		switch {
+		case strings.HasPrefix(prefix[i:], nameFormatFilename):
+			b.WriteString("(?P<filename>.*)")
+
+			i += len(nameFormatFilename)
+		case strings.HasPrefix(prefix[i:], nameFormatHash):
+			b.WriteString("(?P<hash>[0-9a-fA-F]{8})")
+
+			i += len(nameFormatHash)
+		case prefix[i] == '%':
+			return nil, -1, -1, fmt.Errorf("unknown placeholder at position %d", i)
+		default:
+			j := strings.IndexByte(prefix[i:], '%')
+			if j < 0 {
+				j = len(prefix) - i
+			}
+
+			b.WriteString(regexp.QuoteMeta(prefix[i : i+j]))
+			i += j
+		}
+	}
+
+	b.WriteString("$")
+
+	re, err := regexp.Compile(b.String())
+	if err != nil {
+		return nil, -1, -1, fmt.Errorf("compile name format: %w", err)
+	}
+
+	filenameIdx := re.SubexpIndex("filename")
+	hashIdx := re.SubexpIndex("hash")
+
+	if filenameIdx < 0 || hashIdx < 0 {
+		return nil, -1, -1, errors.New("name format misses %FILENAME or %HASH")
+	}
+
+	return re, filenameIdx, hashIdx, nil
+}
+
+// ApplyNameFormat compiles format and expands it for name using checksum.
+func ApplyNameFormat(format, name, checksum string) (string, error) {
+	f, err := CompileNameFormat(format)
+	if err != nil {
+		return "", err
+	}
+
+	return f.Apply(name, checksum), nil
 }

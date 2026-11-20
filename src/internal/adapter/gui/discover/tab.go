@@ -1,5 +1,6 @@
 // Package discover implements the Discover GUI tab: it opens the sources dialog and runs a
-// streaming scan that compares each file's CRC-32 with the checksum embedded in its name.
+// streaming scan that compares each file's checksum with the one embedded in its name according
+// to the configured name format.
 package discover
 
 import (
@@ -43,6 +44,7 @@ type DiscoverTab struct {
 	skipHidden     bool
 	filesToScan    scan.FilesToScan
 	action         scan.Action
+	nameFormat     string
 }
 
 // NewDiscoverTab initializes the Discover tab's widgets, restores persisted settings, and connects every handler.
@@ -134,6 +136,7 @@ func (t *DiscoverTab) onStart() {
 			SkipHidden:          t.skipHidden,
 			FilesToScan:         t.filesToScan,
 			Action:              t.action,
+			NameFormat:          t.nameFormat,
 		},
 		t.Settings.Discover.SourcesDialog.Width,
 		t.Settings.Discover.SourcesDialog.Height,
@@ -148,11 +151,13 @@ func (t *DiscoverTab) onStart() {
 		t.skipHidden = options.SkipHidden
 		t.filesToScan = options.FilesToScan
 		t.action = options.Action
+		t.nameFormat = options.NameFormat
 
 		t.Settings.Discover.SourcesDialog.FollowSymbolicLinks = t.followSymlinks
 		t.Settings.Discover.SourcesDialog.SkipHidden = t.skipHidden
 		t.Settings.Discover.SourcesDialog.FilesToScan = t.filesToScan
 		t.Settings.Discover.SourcesDialog.Action = t.action
+		t.Settings.Discover.SourcesDialog.NameFormat = t.nameFormat
 	}
 
 	t.saveSourcesDialogSize(dlg)
@@ -202,6 +207,7 @@ func (t *DiscoverTab) runDiscovery() {
 	skipHidden := t.skipHidden
 	filesToScan := t.filesToScan
 	action := t.action
+	nameFormat := t.nameFormat
 
 	lastStats := result.NewDiscovererStats()
 	currentIdx := int64(0)
@@ -225,6 +231,7 @@ func (t *DiscoverTab) runDiscovery() {
 			SkipHidden:          skipHidden,
 			FilesToScan:         filesToScan,
 			Action:              action,
+			NameFormat:          nameFormat,
 		}
 
 		results, err := discover.DiscoverFilesStreaming(ctx, cfg)
@@ -243,6 +250,7 @@ func (t *DiscoverTab) runDiscovery() {
 			Bool("skip_hidden", cfg.SkipHidden).
 			Str("files_to_scan", string(cfg.FilesToScan)).
 			Str("action", string(cfg.Action)).
+			Str("name_format", cfg.NameFormat).
 			Msg("Starting discovery")
 
 		appendRows := func(items []discover.DiscoverStreamingResult) {
@@ -426,14 +434,7 @@ func (t *DiscoverTab) applySettingsToUI() {
 	t.skipHidden = t.Settings.Discover.SourcesDialog.SkipHidden
 	t.filesToScan = t.Settings.Discover.SourcesDialog.FilesToScan
 	t.action = t.Settings.Discover.SourcesDialog.Action
-
-	if t.filesToScan == "" {
-		t.filesToScan = scan.DefaultFilesToScan
-	}
-
-	if t.action == "" {
-		t.action = scan.DefaultAction
-	}
+	t.nameFormat = t.Settings.Discover.SourcesDialog.NameFormat
 }
 
 func (t *DiscoverTab) saveSettings() error {

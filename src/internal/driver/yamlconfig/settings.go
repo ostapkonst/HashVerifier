@@ -12,6 +12,7 @@ import (
 	"github.com/rs/zerolog/log"
 	"gopkg.in/yaml.v3"
 
+	"github.com/ostapkonst/HashVerifier/internal/domain/embedded"
 	"github.com/ostapkonst/HashVerifier/internal/domain/scan"
 )
 
@@ -100,6 +101,7 @@ type DiscoverSourcesDialogSettings struct {
 	SkipHidden          bool             `yaml:"skip_hidden"`
 	FilesToScan         scan.FilesToScan `yaml:"files_to_scan"`
 	Action              scan.Action      `yaml:"action"`
+	NameFormat          string           `yaml:"name_format"`
 }
 
 // DiscoverSettings is the persisted "discover" subsection of settings.yaml.
@@ -224,6 +226,7 @@ func DefaultSettings() *SettingsBase {
 				SkipHidden:          false,
 				FilesToScan:         scan.DefaultFilesToScan,
 				Action:              scan.DefaultAction,
+				NameFormat:          embedded.DefaultNameFormat,
 			},
 		},
 		Flatpak: FlatpakSettings{

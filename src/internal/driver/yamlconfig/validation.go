@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
+	"github.com/ostapkonst/HashVerifier/internal/domain/embedded"
 )
 
 // ValidationWarning records a single field that Validate changed: Value is the rejected
@@ -99,6 +100,15 @@ func (s *SettingsBase) Validate() []ValidationWarning {
 			Default: string(defaults.Discover.SourcesDialog.Action),
 		})
 		s.Discover.SourcesDialog.Action = defaults.Discover.SourcesDialog.Action
+	}
+
+	if err := embedded.ValidateNameFormat(s.Discover.SourcesDialog.NameFormat); err != nil {
+		warnings = append(warnings, ValidationWarning{
+			Field:   "discover.sources_dialog.name_format",
+			Value:   s.Discover.SourcesDialog.NameFormat,
+			Default: defaults.Discover.SourcesDialog.NameFormat,
+		})
+		s.Discover.SourcesDialog.NameFormat = defaults.Discover.SourcesDialog.NameFormat
 	}
 
 	if !isKnownAlgorithm(s.Generate.Algorithm) {

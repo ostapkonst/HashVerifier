@@ -131,6 +131,7 @@ Typical use cases: CI/automation, ephemeral containers, Flatpak or sandbox runs 
 | `discover.sources_dialog.skip_hidden` | `false` | `--skip-hidden` | Skip hidden files and directories when scanning sources |
 | `discover.sources_dialog.files_to_scan` | `with_checksum` | `--files-to-scan` | Which files a discovery run processes — see values below |
 | `discover.sources_dialog.action` | `report_only` | `--action` | What a discovery run does with in-scope files — see values below |
+| `discover.sources_dialog.name_format` | `%FILENAME [%HASH]%DOTEXT` | `--name-format` | Checksum-in-name layout — see placeholders below |
 | `discover.sources_dialog.width` | `0` | — | Saved width of the sources dialog (saved automatically) |
 | `discover.sources_dialog.height` | `0` | — | Saved height of the sources dialog (saved automatically) |
 
@@ -153,6 +154,16 @@ Typical use cases: CI/automation, ephemeral containers, Flatpak or sandbox runs 
 | `add_or_fix` | Add missing checksums and replace mismatched ones |
 | `remove` | Remove embedded checksums without reading the file contents |
 
+**Name format placeholders:**
+
+| Placeholder | Meaning |
+|-------------|---------|
+| `%FILENAME` | Stem: the base name without its final extension |
+| `%HASH` | CRC-32 checksum (8 hex characters) |
+| `%DOTEXT` | Extension including its leading dot (empty when the name has none) |
+
+The format must contain each placeholder exactly once, must place `%DOTEXT` last, and must not contain `/`, `\`, or NUL. The default `%FILENAME [%HASH]%DOTEXT` preserves the historical bracketed layout (`clip.mkv` → `clip [1a2b3c4d].mkv`). Names that do not match the configured format are treated as having no embedded checksum. An invalid `name_format` is reset to the default when the file is loaded, like the other settings; the Discover dialog keeps its action button disabled until the field is valid, and an explicit invalid `--name-format` is rejected before the run. Validation covers placeholders, order, path separators, and NUL only; a layout that produces a name invalid for the host filesystem makes the affected rename fail.
+
 ### Flatpak Settings
 
 | Setting | Default | Description |
@@ -163,6 +174,6 @@ Typical use cases: CI/automation, ephemeral containers, Flatpak or sandbox runs 
 
 ## Invalid Settings
 
-A value of the right type but outside the allowed set — an unknown `restore_mode`, `window_state`, `sort_order`, `files_to_scan` or `action`, an unknown algorithm, a negative size, a broken `column_order`, `sort_column` or `tab_order`, or an out-of-range `current_page` — is reset to its default when the file is loaded, and the repair is reported: `config show` prints a `Repairs applied (N)` block for the file as it was loaded, `config edit` prints it for the file as the editor left it, and `generate`, `hash`, `discover` and the GUI log a warning (`verify` does not read the settings at all). `hash.algorithms` is the exception — only the unrecognized entries are dropped and the recognized ones are kept (when none remain, the full default list is restored); an explicitly empty list is accepted as it is and leaves the `hash` command without an algorithm to compute.
+A value of the right type but outside the allowed set — an unknown `restore_mode`, `window_state`, `sort_order`, `files_to_scan`, `action` or `name_format`, an unknown algorithm, a negative size, a broken `column_order`, `sort_column` or `tab_order`, or an out-of-range `current_page` — is reset to its default when the file is loaded, and the repair is reported: `config show` prints a `Repairs applied (N)` block for the file as it was loaded, `config edit` prints it for the file as the editor left it, and `generate`, `hash`, `discover` and the GUI log a warning (`verify` does not read the settings at all). `hash.algorithms` is the exception — only the unrecognized entries are dropped and the recognized ones are kept (when none remain, the full default list is restored); an explicitly empty list is accepted as it is and leaves the `hash` command without an algorithm to compute.
 
 The load never rewrites the file. `config show` only reads; `config edit` opens the file in your editor (and creates it with the defaults when it is missing), so the file changes only if you save it; the GUI rewrites it on the next settings change, which persists the repair. Unknown keys are ignored, and a value of the wrong YAML type is not repaired — the parse fails first, so `config show` and `config edit` report the file as corrupt and exit with code `78`, while the other commands and the GUI fall back to the built-in defaults (the GUI then overwrites the unreadable file on its next save).

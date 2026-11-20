@@ -1,6 +1,6 @@
 // Package discover contains the use-case orchestration for scanning sources for files whose names
-// embed a CRC-32, comparing it with the checksum computed from the file contents, and optionally
-// adding, fixing, or removing that checksum.
+// embed a checksum according to the configured name format, comparing it with the checksum
+// computed from the file contents, and optionally adding, fixing, or removing that checksum.
 package discover
 
 import (
@@ -62,6 +62,7 @@ type Discoverer struct {
 	skipHidden          bool
 	filesToScan         scan.FilesToScan
 	action              scan.Action
+	nameFormat          embedded.NameFormat
 
 	stats                   result.DiscovererStats
 	currFileHashingProgress atomic.Value
@@ -81,6 +82,7 @@ func NewDiscoverer(
 	followSymbolicLinks, skipHidden bool,
 	filesToScan scan.FilesToScan,
 	action scan.Action,
+	nameFormat embedded.NameFormat,
 ) *Discoverer {
 	ctx, cancel := context.WithCancel(ctx)
 
@@ -92,6 +94,7 @@ func NewDiscoverer(
 		skipHidden:          skipHidden,
 		filesToScan:         filesToScan,
 		action:              action,
+		nameFormat:          nameFormat,
 		status:              DiscovererStatusFinished,
 		speedTracker:        result.NewSpeedTracker(),
 	}
@@ -358,7 +361,7 @@ func (d *Discoverer) addEntry(entry discoveredFile) (result.DiscoverResult, bool
 	}
 
 	actual := strings.ToLower(hashResult.Hash)
-	newBase := embedded.InsertChecksum(filepath.Base(entry.Path), actual)
+	newBase := d.nameFormat.Apply(filepath.Base(entry.Path), actual)
 
 	newPath, err := renameChecked(entry.Path, newBase)
 	if err != nil {
@@ -384,11 +387,13 @@ func (d *Discoverer) fixEntry(entry discoveredFile) (result.DiscoverResult, bool
 		return successResult(entry.Path, entry.Checksum, actual, hashResult.ReadBytes, ""), true
 	}
 
-	newBase, ok := embedded.ReplaceChecksum(filepath.Base(entry.Path), actual)
+	parsed, ok := d.nameFormat.Parse(filepath.Base(entry.Path))
 	if !ok {
 		return failedResult(entry.Path, entry.Checksum, actual, hashResult.ReadBytes,
 			fmt.Errorf("replace checksum in %s: checksum disappeared", entry.Path)), true
 	}
+
+	newBase := d.nameFormat.Format(parsed.Stem, actual, parsed.DotExt)
 
 	newPath, err := renameChecked(entry.Path, newBase)
 	if err != nil {
@@ -405,11 +410,13 @@ func (d *Discoverer) removeEntry(entry discoveredFile) (result.DiscoverResult, b
 		return failedResult(entry.Path, entry.Checksum, zeroCRC32, 0, err), true
 	}
 
-	newBase, ok := embedded.RemoveChecksum(filepath.Base(entry.Path))
+	parsed, ok := d.nameFormat.Parse(filepath.Base(entry.Path))
 	if !ok {
 		return failedResult(entry.Path, entry.Checksum, zeroCRC32, 0,
 			fmt.Errorf("remove checksum from %s: checksum disappeared", entry.Path)), true
 	}
+
+	newBase := parsed.Stem + parsed.DotExt
 
 	if newBase == "" {
 		return failedResult(entry.Path, entry.Checksum, zeroCRC32, 0,
@@ -589,7 +596,7 @@ func (d *Discoverer) collectEntries() (entries []discoveredFile, err error) {
 			}
 
 			for _, f := range wr.Files {
-				entry := checksumEntry(f)
+				entry := checksumEntry(f, d.nameFormat)
 				hidden := false
 
 				if checker != nil {
@@ -611,22 +618,23 @@ func (d *Discoverer) collectEntries() (entries []discoveredFile, err error) {
 			continue
 		}
 
-		record(checksumEntry(src), false)
+		record(checksumEntry(src, d.nameFormat), false)
 	}
 
 	return entries, nil
 }
 
-// checksumEntry builds a discoveredFile for path, recording the embedded CRC-32 when present.
-func checksumEntry(path string) discoveredFile {
-	checksum, ok := embedded.Checksum(filepath.Base(path))
+// checksumEntry builds a discoveredFile for path, recording the embedded checksum when the name
+// matches the configured format.
+func checksumEntry(path string, format embedded.NameFormat) discoveredFile {
+	parsed, ok := format.Parse(filepath.Base(path))
 	if !ok {
 		return discoveredFile{Path: path}
 	}
 
 	return discoveredFile{
 		Path:        path,
-		Checksum:    strings.ToLower(checksum),
+		Checksum:    strings.ToLower(parsed.Checksum),
 		HasChecksum: true,
 	}
 }

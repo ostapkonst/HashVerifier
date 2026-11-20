@@ -54,9 +54,6 @@ func (tm *TabManager) GetTabOrder() []string {
 // happens via the page-reordered handler).
 func (tm *TabManager) ApplyTabOrder() {
 	order := tm.settings.Window.TabOrder
-	if len(order) == 0 {
-		return
-	}
 
 	nPages := tm.notebook.GetNPages()
 	pageMap := make(map[string]*gtk.Box)

@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/ostapkonst/HashVerifier/internal/adapter/cli/base"
+	"github.com/ostapkonst/HashVerifier/internal/domain/embedded"
 	resultpkg "github.com/ostapkonst/HashVerifier/internal/domain/result"
 	"github.com/ostapkonst/HashVerifier/internal/domain/scan"
 	"github.com/ostapkonst/HashVerifier/internal/platform/errs"
@@ -61,12 +62,22 @@ func execDiscover(ctx context.Context, cmd *cobra.Command, args []string) error 
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
+	nameFormat, err := base.FlagStringOrDefault(cmd, "name-format", cfgSettings.Discover.SourcesDialog.NameFormat)
+	if err != nil {
+		return &base.ExitError{Code: 1, Err: err}
+	}
+
+	if _, err := embedded.CompileNameFormat(nameFormat); err != nil {
+		return &base.ExitError{Code: 1, Err: fmt.Errorf("invalid name format: %w", err)}
+	}
+
 	cfg := servicediscover.DiscoverConfig{
 		Sources:             sources,
 		FollowSymbolicLinks: followSymbolicLinks,
 		SkipHidden:          skipHidden,
 		FilesToScan:         filesToScan,
 		Action:              action,
+		NameFormat:          nameFormat,
 		OnFileDiscovered: func(res resultpkg.DiscoverResult) {
 			commonFields := func(event *zerolog.Event, err error) *zerolog.Event {
 				logger := event.
@@ -108,6 +119,7 @@ func execDiscover(ctx context.Context, cmd *cobra.Command, args []string) error 
 		Bool("skip_hidden", cfg.SkipHidden).
 		Str("files_to_scan", string(cfg.FilesToScan)).
 		Str("action", string(cfg.Action)).
+		Str("name_format", cfg.NameFormat).
 		Msg("Starting discovery")
 
 	res, err := servicediscover.DiscoverFiles(ctx, cfg)
@@ -160,6 +172,11 @@ func NewCmd() *cobra.Command {
 			mismatched ones, or remove checksums. The default action is report_only, which
 			never renames files. Both flags take the exact value listed in their help.
 
+			Use --name-format to change the checksum-in-name layout. The default
+			"%FILENAME [%HASH]%DOTEXT" inserts a bracketed CRC-32 before the final
+			extension; %FILENAME is the stem, %HASH the checksum, and %DOTEXT the
+			extension with its leading dot. %DOTEXT must be the last element.
+
 			Symbolic links are followed by default; pass --follow-symbolic-links=false to ignore
 			them. Pass --skip-hidden to report hidden files and directories as "Skipped" instead
 			of scanning them (dot-prefixed on Unix, hidden attribute on Windows).
@@ -180,6 +197,7 @@ func NewCmd() *cobra.Command {
 	cmd.Flags().Bool("skip-hidden", false, "skip hidden files and directories (default from discover.sources_dialog.skip_hidden)")
 	cmd.Flags().String("files-to-scan", "", "files to scan: all, with_checksum, or without_checksum (exact value; default from discover.sources_dialog.files_to_scan)")
 	cmd.Flags().String("action", "", "action: report_only, add_missing, add_or_fix, or remove (exact value; default from discover.sources_dialog.action)")
+	cmd.Flags().String("name-format", "", "checksum-in-name layout using %FILENAME, %HASH, and %DOTEXT (default from discover.sources_dialog.name_format)")
 
 	return cmd
 }

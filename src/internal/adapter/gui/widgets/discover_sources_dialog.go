@@ -10,13 +10,22 @@ import (
 	"github.com/gotk3/gotk3/glib"
 	"github.com/gotk3/gotk3/gtk"
 
+	"github.com/ostapkonst/HashVerifier/internal/domain/embedded"
 	"github.com/ostapkonst/HashVerifier/internal/domain/scan"
+	"github.com/ostapkonst/HashVerifier/internal/platform/errs"
 	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 const (
 	discoverColIcon = 0 // gchararray — freedesktop icon name (folder/text-x-generic)
 	discoverColPath = 1 // gchararray — absolute path
+
+	// nameFormatMaxChars caps the format entry so it does not stretch to the dialog width.
+	nameFormatMaxChars = 40
+
+	// previewSampleFile and previewSampleChecksum keep the Preview examples concrete.
+	previewSampleFile     = "clip.mkv"
+	previewSampleChecksum = "1a2b3c4d"
 )
 
 // DiscoverSource is a file or directory selected for discovery scanning.
@@ -32,6 +41,7 @@ type DiscoverOptions struct {
 	SkipHidden          bool
 	FilesToScan         scan.FilesToScan
 	Action              scan.Action
+	NameFormat          string
 }
 
 // DiscoverSourcesDialog is a modal dialog listing the sources to scan; rows are added with
@@ -46,6 +56,8 @@ type DiscoverSourcesDialog struct {
 	okButton          *gtk.Button
 	chkFollowSymlinks *gtk.CheckButton
 	chkSkipHidden     *gtk.CheckButton
+	entryNameFormat   *gtk.Entry
+	nameFormatValid   bool
 	filesToScan       scan.FilesToScan
 	action            scan.Action
 	dropTarget        *DropTarget
@@ -290,6 +302,36 @@ func NewDiscoverSourcesDialog(parent *gtk.Window, title string, current Discover
 	actionFrame.Add(actionBox)
 	contentArea.PackStart(actionFrame, false, false, 0)
 
+	nameFormat := current.NameFormat
+	if nameFormat == "" {
+		nameFormat = embedded.DefaultNameFormat
+	}
+
+	d.entryNameFormat, err = gtk.EntryNew()
+	if err != nil {
+		MustWidget("Entry", "NewDiscoverSourcesDialog:nameFormat", err)
+	}
+
+	d.entryNameFormat.SetText(nameFormat)
+	d.entryNameFormat.SetMaxWidthChars(nameFormatMaxChars)
+	d.entryNameFormat.SetHAlign(gtk.ALIGN_START)
+	d.entryNameFormat.SetIconFromIconName(gtk.ENTRY_ICON_SECONDARY, "edit-undo-symbolic")
+	d.entryNameFormat.Connect("icon-press", func(_ *gtk.Entry, icon gtk.EntryIconPosition) {
+		if icon == gtk.ENTRY_ICON_SECONDARY {
+			d.entryNameFormat.SetText(embedded.DefaultNameFormat)
+		}
+	})
+
+	d.setupNameFormatValidation()
+
+	nameFormatFrame, err := newSectionFrame("Name format")
+	if err != nil {
+		MustWidget("Frame", "NewDiscoverSourcesDialog:nameFormatFrame", err)
+	}
+
+	nameFormatFrame.Add(d.entryNameFormat)
+	contentArea.PackStart(nameFormatFrame, false, false, 0)
+
 	// Follow symlinks and Skip hidden govern the contents of scanned folders, not the listed
 	// sources themselves, so they are the least prominent setting and sit below the primary choices.
 	folderContentsFrame, err := newSectionFrame("Folder contents")
@@ -341,7 +383,19 @@ func NewDiscoverSourcesDialog(parent *gtk.Window, title string, current Discover
 		d.filesToScan = scope
 		d.action = action
 
-		previewLabel.SetMarkup("<small>" + previewText(scope, action) + "</small>")
+		format, err := d.entryNameFormat.GetText()
+		if err != nil {
+			MustWidget("Entry", "NewDiscoverSourcesDialog:preview", err)
+		}
+
+		formattedSample, err := embedded.ApplyNameFormat(format, previewSampleFile, previewSampleChecksum)
+		if err != nil {
+			previewLabel.SetMarkup(`<small><span foreground="red">` + escapePangoMarkup(errs.UnwrapAndNormalize(err)) + "</span></small>")
+
+			return
+		}
+
+		previewLabel.SetMarkup("<small>" + previewText(scope, action, formattedSample) + "</small>")
 	}
 
 	for _, btn := range []*gtk.RadioButton{
@@ -350,6 +404,8 @@ func NewDiscoverSourcesDialog(parent *gtk.Window, title string, current Discover
 	} {
 		btn.Connect("toggled", updatePreview)
 	}
+
+	d.entryNameFormat.Connect("changed", updatePreview)
 
 	updatePreview()
 
@@ -380,6 +436,72 @@ func NewDiscoverSourcesDialog(parent *gtk.Window, title string, current Discover
 	success = true
 
 	return d
+}
+
+// setupNameFormatValidation colors the format entry green for a valid layout and red otherwise.
+func (d *DiscoverSourcesDialog) setupNameFormatValidation() {
+	provider, err := gtk.CssProviderNew()
+	if err != nil {
+		MustWidget("CssProvider", "DiscoverSourcesDialog.setupNameFormatValidation", err)
+	}
+
+	css := `
+		.name-format-valid {
+			background-color: green;
+		}
+		.name-format-invalid {
+			background-color: firebrick1;
+		}
+	`
+	if err := provider.LoadFromData(css); err != nil {
+		MustWidget("CssProvider.LoadFromData", "DiscoverSourcesDialog.setupNameFormatValidation", err)
+	}
+
+	styleContext, err := d.entryNameFormat.GetStyleContext()
+	if err != nil {
+		MustWidget("StyleContext", "DiscoverSourcesDialog.setupNameFormatValidation", err)
+	}
+
+	styleContext.AddProvider(provider, gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+	d.entryNameFormat.Connect("changed", d.updateNameFormatValidity)
+	d.updateNameFormatValidity()
+}
+
+// updateNameFormatValidity swaps the entry's validity class after each edit.
+func (d *DiscoverSourcesDialog) updateNameFormatValidity() {
+	format, err := d.entryNameFormat.GetText()
+	if err != nil {
+		MustWidget("Entry", "DiscoverSourcesDialog.updateNameFormatValidity:GetText", err)
+	}
+
+	styleContext, err := d.entryNameFormat.GetStyleContext()
+	if err != nil {
+		MustWidget("StyleContext", "DiscoverSourcesDialog.updateNameFormatValidity", err)
+	}
+
+	styleContext.RemoveClass("name-format-valid")
+	styleContext.RemoveClass("name-format-invalid")
+
+	d.nameFormatValid = embedded.ValidateNameFormat(format) == nil
+
+	if d.nameFormatValid {
+		styleContext.AddClass("name-format-valid")
+	} else {
+		styleContext.AddClass("name-format-invalid")
+	}
+
+	d.entryNameFormat.QueueDraw()
+	d.refreshOK()
+}
+
+// refreshOK disables the action button while the name format is invalid, so an invalid layout
+// cannot be saved from the dialog.
+func (d *DiscoverSourcesDialog) refreshOK() {
+	if d.okButton == nil {
+		return
+	}
+
+	d.okButton.SetSensitive(d.nameFormatValid)
 }
 
 func (d *DiscoverSourcesDialog) setupColumns(treeView *gtk.TreeView) {
@@ -533,13 +655,14 @@ func (d *DiscoverSourcesDialog) updateUI() {
 	count := d.store.IterNChildren(nil)
 
 	d.okButton.SetLabel(fmt.Sprintf("Discover %d items", count))
+	d.refreshOK()
 
 	selected := d.selection.GetSelectedRows(d.store)
 	d.removeButton.SetSensitive(selected != nil)
 }
 
 // Run displays the dialog modally, hides it once the run returns, and reports the chosen
-// options; the bool is true on OK.
+// options; the bool is true on OK with a valid name format.
 func (d *DiscoverSourcesDialog) Run() (DiscoverOptions, bool) {
 	d.dialog.ShowAll()
 
@@ -548,8 +671,13 @@ func (d *DiscoverSourcesDialog) Run() (DiscoverOptions, bool) {
 	// only one on screen and no stale modal keeps its grab.
 	d.dialog.Hide()
 
-	if response != gtk.RESPONSE_OK {
+	if response != gtk.RESPONSE_OK || !d.nameFormatValid {
 		return DiscoverOptions{}, false
+	}
+
+	nameFormat, err := d.entryNameFormat.GetText()
+	if err != nil {
+		MustWidget("Entry", "DiscoverSourcesDialog.Run:GetText", err)
 	}
 
 	return DiscoverOptions{
@@ -558,6 +686,7 @@ func (d *DiscoverSourcesDialog) Run() (DiscoverOptions, bool) {
 		SkipHidden:          d.chkSkipHidden.GetActive(),
 		FilesToScan:         d.filesToScan,
 		Action:              d.action,
+		NameFormat:          nameFormat,
 	}, true
 }
 
@@ -614,9 +743,9 @@ func newSectionFrame(title string) (*gtk.Frame, error) {
 	return frame, nil
 }
 
-// previewText returns the one-line description of one scan-scope and action combination; the
-// checksum examples use the same generic placeholder as the rest of the UI.
-func previewText(scope scan.FilesToScan, action scan.Action) string {
+// previewText returns the one-line description of one scan-scope and action combination;
+// formattedSample is the sample name rendered with the current format.
+func previewText(scope scan.FilesToScan, action scan.Action, formattedSample string) string {
 	switch scope {
 	case scan.FilesToScanAll:
 		switch action {
@@ -638,14 +767,14 @@ func previewText(scope scan.FilesToScan, action scan.Action) string {
 		case scan.ActionAddOrFix:
 			return "Fixes mismatched checksums; correct names stay."
 		case scan.ActionRemove:
-			return "Removes each checksum: clip [1a2b3c4d].mkv → clip.mkv."
+			return "Removes each checksum: " + formattedSample + " → " + previewSampleFile + "."
 		}
 	case scan.FilesToScanWithoutChecksum:
 		switch action {
 		case scan.ActionReportOnly:
 			return "Nothing to verify in these names; all are skipped."
 		case scan.ActionAddMissing:
-			return "Adds a checksum to every name: clip.mkv → clip [1a2b3c4d].mkv."
+			return "Adds a checksum to every name: " + previewSampleFile + " → " + formattedSample + "."
 		case scan.ActionAddOrFix:
 			return "Adds a checksum to every name — nothing to fix."
 		case scan.ActionRemove:

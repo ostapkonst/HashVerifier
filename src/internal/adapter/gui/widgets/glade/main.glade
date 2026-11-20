@@ -1677,7 +1677,7 @@ Author: ostapkonst
                     <property name="margin-start">8</property>
                     <property name="margin-end">8</property>
                     <property name="margin-top">8</property>
-                    <property name="label" translatable="yes">Finds CRC-32 checksums embedded in file names (e.g. filename [1a2b3c4d].ext), verifies them against the file contents, and can add, fix, or remove them. Implements RapidCRC's default checksum-in-filename naming convention.</property>
+                    <property name="label" translatable="yes">Finds CRC-32 checksums embedded in file names according to the configured name format (default: filename [1a2b3c4d].ext), verifies them against the file contents, and can add, fix, or remove them.</property>
                     <property name="wrap">True</property>
                     <property name="xalign">0</property>
                     <style>

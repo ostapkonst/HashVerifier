@@ -506,16 +506,30 @@ func (t *HashTab) Fill(path string) error {
 }
 
 // enableEmbeddedChecksumAlgorithm checks the CRC-32 row and fills the desired-hash field when
-// the file name carries an embedded CRC-32, so the computed checksum can be compared with the
-// one the name claims. The choice is saved, keeping table, setting and file in agreement.
+// the file name carries an embedded checksum under the configured name format, so the computed
+// checksum can be compared with the one the name claims. An invalid format is logged and skips
+// autofill instead of silently falling back to the default layout.
 func (t *HashTab) enableEmbeddedChecksumAlgorithm(path string) {
-	checksum, ok := embedded.Checksum(filepath.Base(path))
+	raw := t.Settings.Discover.SourcesDialog.NameFormat
+
+	format, err := embedded.CompileNameFormat(raw)
+	if err != nil {
+		log.Warn().
+			Err(err).
+			Str("file", path).
+			Str("name_format", raw).
+			Msg("Invalid name format; embedded checksum lookup skipped")
+
+		return
+	}
+
+	parsed, ok := format.Parse(filepath.Base(path))
 	if !ok {
 		return
 	}
 
 	t.setAlgorithmEnabled(algorithm.CRC32, true)
-	t.searchEntry.SetText(checksum)
+	t.searchEntry.SetText(parsed.Checksum)
 
 	if err := t.saveSettings(); err != nil {
 		t.LogError("save hash settings", err)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/ostapkonst/HashVerifier/internal/domain/embedded"
 	"github.com/ostapkonst/HashVerifier/internal/domain/result"
 	"github.com/ostapkonst/HashVerifier/internal/domain/scan"
 )
@@ -16,6 +17,7 @@ type DiscoverConfig struct {
 	SkipHidden          bool
 	FilesToScan         scan.FilesToScan
 	Action              scan.Action
+	NameFormat          string
 	OnFileDiscovered    func(result result.DiscoverResult)
 }
 
@@ -38,17 +40,9 @@ func ValidateSources(sources []string) error {
 	return nil
 }
 
-// resolvePolicies fills empty policy fields with defaults and rejects unknown values so a
-// programmatic caller cannot start a run with an undefined scope or action.
+// resolvePolicies rejects unknown values so a programmatic caller cannot start a run with an
+// undefined scope or action; settings-backed callers pass validated values.
 func resolvePolicies(filesToScan scan.FilesToScan, action scan.Action) (scan.FilesToScan, scan.Action, error) {
-	if filesToScan == "" {
-		filesToScan = scan.DefaultFilesToScan
-	}
-
-	if action == "" {
-		action = scan.DefaultAction
-	}
-
 	if !filesToScan.Valid() {
 		return "", "", fmt.Errorf("invalid files to scan: %s", filesToScan)
 	}
@@ -58,6 +52,16 @@ func resolvePolicies(filesToScan scan.FilesToScan, action scan.Action) (scan.Fil
 	}
 
 	return filesToScan, action, nil
+}
+
+// resolveNameFormat compiles the configured layout; settings-backed callers pass a validated value.
+func resolveNameFormat(raw string) (embedded.NameFormat, error) {
+	format, err := embedded.CompileNameFormat(raw)
+	if err != nil {
+		return embedded.NameFormat{}, fmt.Errorf("invalid name format: %w", err)
+	}
+
+	return format, nil
 }
 
 // DiscoverFiles is the blocking entry point; it runs the pipeline to completion before returning.
@@ -73,7 +77,12 @@ func DiscoverFiles(ctx context.Context, cfg DiscoverConfig) (DiscoverResultStats
 		return DiscoverResultStats{}, err
 	}
 
-	discoverer := NewDiscoverer(ctx, cfg.Sources, cfg.FollowSymbolicLinks, cfg.SkipHidden, filesToScan, action)
+	nameFormat, err := resolveNameFormat(cfg.NameFormat)
+	if err != nil {
+		return DiscoverResultStats{}, err
+	}
+
+	discoverer := NewDiscoverer(ctx, cfg.Sources, cfg.FollowSymbolicLinks, cfg.SkipHidden, filesToScan, action, nameFormat)
 	discoverer.Start()
 
 	var hasError error
