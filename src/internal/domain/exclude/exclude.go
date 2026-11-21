@@ -32,7 +32,7 @@ var ErrInvalidRule = errors.New("invalid exclude rule")
 // ParseRule. One path component cannot be both a file and a directory on any supported
 // filesystem, so a single rule covers either case at the same path level.
 type Rule struct {
-	path string
+	path fs.CleanPath
 }
 
 // ParseRule builds a Rule from raw. Only filepath.Clean is applied — no separator
@@ -51,12 +51,12 @@ func ParseRule(raw string) (Rule, error) {
 		return Rule{}, ErrInvalidRule
 	}
 
-	return Rule{path: p}, nil
+	return Rule{path: fs.CleanPathFromTrusted(p)}, nil
 }
 
 // String returns the canonical textual form.
 func (r Rule) String() string {
-	return r.path
+	return r.path.String()
 }
 
 // RuleStrings renders rules in their canonical form, for logging and display.
@@ -72,13 +72,13 @@ func RuleStrings(rules []Rule) []string {
 
 // MatchesCanonical reports whether an already-canonicalized rel path (per normalizeRel)
 // satisfies the rule; avoids re-cleaning when the caller holds a Matcher with many rules.
-func (r Rule) MatchesCanonical(clean string) bool {
-	if clean == "" {
+func (r Rule) MatchesCanonical(clean fs.CleanPath) bool {
+	if clean.IsZero() {
 		return false
 	}
 
-	clean = fs.CaseFold(clean)
-	target := fs.CaseFold(r.path)
+	cleanText := fs.CaseFold(clean.String())
+	target := fs.CaseFold(r.path.String())
 
 	// filepath.Clean("/") yields the platform's native path separator ("/" on Linux/macOS,
 	// "\" on Windows), so component-aware prefix matching works for walked paths regardless of
@@ -86,7 +86,7 @@ func (r Rule) MatchesCanonical(clean string) bool {
 	sep := filepath.Clean("/")
 
 	// Component-aware prefix: "build" matches "build" and "build/x", but not "build-tools/x".
-	return clean == target || strings.HasPrefix(clean, target+sep)
+	return cleanText == target || strings.HasPrefix(cleanText, target+sep)
 }
 
 // Matcher evaluates canonical Rules against rel paths discovered during a walk; a nil receiver is safe.
@@ -100,13 +100,13 @@ func NewMatcher(rules []Rule) *Matcher {
 }
 
 // IsExcluded reports whether relPath is excluded; a nil receiver returns false.
-func (m *Matcher) IsExcluded(relPath string) bool {
+func (m *Matcher) IsExcluded(relPath fs.CleanPath) bool {
 	if m == nil || len(m.rules) == 0 {
 		return false
 	}
 
 	clean := normalizeRel(relPath)
-	if clean == "" {
+	if clean.IsZero() {
 		return false
 	}
 
@@ -122,11 +122,11 @@ func (m *Matcher) IsExcluded(relPath string) bool {
 // normalizeRel cleans a walked rel path via filepath.Clean only — no separator conversion,
 // no case folding (that happens inside MatchesCanonical). A leading "./" cannot survive
 // filepath.Clean; "." maps to "" (degenerate, rejected by the caller).
-func normalizeRel(p string) string {
-	p = filepath.Clean(p)
+func normalizeRel(p fs.CleanPath) fs.CleanPath {
+	p = fs.CleanPathFromTrusted(filepath.Clean(p.String()))
 
-	if p == "." {
-		return ""
+	if p.String() == "." {
+		return fs.CleanPath{}
 	}
 
 	return p

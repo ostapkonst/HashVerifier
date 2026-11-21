@@ -15,6 +15,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/ostapkonst/HashVerifier/internal/platform/crash"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // Sentinel errors for the failure modes Reveal can classify on its own:
@@ -44,12 +45,12 @@ func fireAndForget(ctx context.Context, name string, args ...string) error {
 // Reveal asks the OS file manager to select path; falls back to opening the parent directory
 // when highlighting fails. Returns ErrEmptyPath on empty input, a wrapped filepath.Abs error on
 // path resolution failure, or an error only when the fallback also fails.
-func Reveal(ctx context.Context, path string) error {
-	if path == "" {
+func Reveal(ctx context.Context, path fs.CleanPath) error {
+	if path.IsZero() {
 		return ErrEmptyPath
 	}
 
-	abs, err := filepath.Abs(path)
+	abs, err := filepath.Abs(path.String())
 	if err != nil {
 		return fmt.Errorf("resolve absolute path: %w", err)
 	}

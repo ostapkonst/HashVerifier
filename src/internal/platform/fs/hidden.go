@@ -10,34 +10,34 @@ import (
 // than one per file (relevant on Windows, where hidden is a file attribute set on any ancestor).
 // Safe for concurrent use.
 type HiddenChecker struct {
-	root string
+	root CleanPath
 
 	mu   sync.Mutex
-	dirs map[string]bool // relative dir -> hidden (itself or an ancestor)
+	dirs map[CleanPath]bool // relative dir -> hidden (itself or an ancestor)
 }
 
 // NewHiddenChecker returns a checker for entries under root.
-func NewHiddenChecker(root string) *HiddenChecker {
-	return &HiddenChecker{root: root, dirs: make(map[string]bool)}
+func NewHiddenChecker(root CleanPath) *HiddenChecker {
+	return &HiddenChecker{root: root, dirs: make(map[CleanPath]bool)}
 }
 
 // IsHidden reports whether relPath is hidden: its final component is hidden, or any parent
 // directory is. relPath is a clean relative path (filepath.Rel output or a directory entry
 // name); root itself is never evaluated, so a hidden root does not hide its whole tree.
 // A nil receiver is safe and reports false, mirroring exclude.Matcher.
-func (h *HiddenChecker) IsHidden(relPath string) bool {
-	if h == nil {
+func (h *HiddenChecker) IsHidden(relPath CleanPath) bool {
+	if h == nil || relPath.IsZero() {
 		return false
 	}
 
-	if h.dirHidden(filepath.Dir(relPath)) {
+	if h.dirHidden(CleanPathFromTrusted(filepath.Dir(relPath.String()))) {
 		return true
 	}
 
-	return hiddenComponent(filepath.Join(h.root, relPath))
+	return hiddenComponent(CleanPathFromTrusted(filepath.Join(h.root.String(), relPath.String())))
 }
 
-func (h *HiddenChecker) dirHidden(relDir string) bool {
+func (h *HiddenChecker) dirHidden(relDir CleanPath) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -46,8 +46,8 @@ func (h *HiddenChecker) dirHidden(relDir string) bool {
 
 // dirHiddenLocked reports whether relDir or any ancestor is hidden. relDir is always clean
 // (filepath.Dir output), so it is keyed as-is.
-func (h *HiddenChecker) dirHiddenLocked(relDir string) bool {
-	if relDir == "." {
+func (h *HiddenChecker) dirHiddenLocked(relDir CleanPath) bool {
+	if relDir.IsZero() || relDir.String() == "." {
 		return false
 	}
 
@@ -55,7 +55,8 @@ func (h *HiddenChecker) dirHiddenLocked(relDir string) bool {
 		return hidden
 	}
 
-	hidden := h.dirHiddenLocked(filepath.Dir(relDir)) || hiddenComponent(filepath.Join(h.root, relDir))
+	parent := CleanPathFromTrusted(filepath.Dir(relDir.String()))
+	hidden := h.dirHiddenLocked(parent) || hiddenComponent(CleanPathFromTrusted(filepath.Join(h.root.String(), relDir.String())))
 	h.dirs[relDir] = hidden
 
 	return hidden

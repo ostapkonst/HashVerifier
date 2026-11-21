@@ -21,13 +21,13 @@ import (
 
 var (
 	handlerMu sync.RWMutex
-	handler   func(string)
+	handler   func(fs.CleanPath)
 )
 
 // Install registers handler for files opened via Finder ("Open With", Dock, double-click).
 // A single open action carrying several files delivers only the first one — the window is
 // single-document; the rest are dropped with a log entry. Safe to call more than once.
-func Install(h func(string)) {
+func Install(h func(fs.CleanPath)) {
 	handlerMu.Lock()
 	handler = h
 	handlerMu.Unlock()
@@ -57,7 +57,7 @@ func goOpenFile(cpath *C.char, count C.int) {
 		log.Warn().Str("path", path.String()).Int("total", int(count)).Msg("Open action carried multiple files, opening only the first")
 	}
 
-	h(path.String())
+	h(path)
 }
 
 // goRequestQuit routes AppKit quit requests (Cmd+Q, scripted quit) through the shared

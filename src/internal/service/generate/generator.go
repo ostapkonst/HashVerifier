@@ -225,7 +225,7 @@ func (g *Generator) run() {
 
 	var hiddenChecker *fs.HiddenChecker
 	if g.skipHidden {
-		hiddenChecker = fs.NewHiddenChecker(g.root.String())
+		hiddenChecker = fs.NewHiddenChecker(g.root)
 	}
 
 	for _, file := range files {
@@ -247,7 +247,7 @@ func (g *Generator) run() {
 
 		finalPath := checksum.FromTrusted(filepath.Join(g.dirPrefix.String(), relPath))
 
-		if hiddenChecker.IsHidden(relPath) {
+		if hiddenChecker.IsHidden(fs.CleanPathFromTrusted(relPath)) {
 			if !g.emitSkipped(file, finalPath, hidden.ErrHidden) {
 				g.err <- fmt.Errorf("generating %s: %w", g.root.String(), g.ctx.Err())
 				return
@@ -256,7 +256,7 @@ func (g *Generator) run() {
 			continue
 		}
 
-		if g.excludeMatcher.IsExcluded(relPath) {
+		if g.excludeMatcher.IsExcluded(fs.CleanPathFromTrusted(relPath)) {
 			if !g.emitSkipped(file, finalPath, exclude.ErrExcludedByUser) {
 				g.err <- fmt.Errorf("generating %s: %w", g.root.String(), g.ctx.Err())
 				return

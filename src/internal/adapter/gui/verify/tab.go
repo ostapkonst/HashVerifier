@@ -405,7 +405,7 @@ func (t *VerifyTab) setupContextMenu() {
 
 func (t *VerifyTab) revealSelectedFile(fullPath string) {
 	crash.Go("verifyTab.revealSelectedFile", func() {
-		if err := reveal.Reveal(t.Ctx, fullPath); err != nil {
+		if err := reveal.Reveal(t.Ctx, fs.CleanPathFromTrusted(fullPath)); err != nil {
 			widgets.IdleAdd(t.Window, func() {
 				widgets.ShowError(t.Window, "Reveal Error",
 					fmt.Sprintf("Failed to open file manager:\n%v", err))

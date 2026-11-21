@@ -592,7 +592,7 @@ func (d *Discoverer) collectEntries() (entries []discoveredFile, err error) {
 
 			var checker *fs.HiddenChecker
 			if d.skipHidden {
-				checker = fs.NewHiddenChecker(src)
+				checker = fs.NewHiddenChecker(fs.CleanPathFromTrusted(src))
 			}
 
 			for _, f := range wr.Files {
@@ -605,7 +605,7 @@ func (d *Discoverer) collectEntries() (entries []discoveredFile, err error) {
 						return nil, fmt.Errorf("failed to calculate relative path: %w", rerr)
 					}
 
-					hidden = checker.IsHidden(rel)
+					hidden = checker.IsHidden(fs.CleanPathFromTrusted(rel))
 				}
 
 				record(entry, hidden)

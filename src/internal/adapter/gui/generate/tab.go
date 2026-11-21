@@ -89,9 +89,9 @@ func (t *GenerateTab) Fill(path fs.CleanPath) error {
 	extension := t.cmbTxtAlgorithm.GetActiveID()
 
 	if t.chkBtnFlatPaths.GetActive() {
-		t.entryChecksum.SetText(widgets.GenChecksumFilenameFlat(path.String(), extension))
+		t.entryChecksum.SetText(widgets.GenChecksumFilenameFlat(path, extension).String())
 	} else {
-		t.entryChecksum.SetText(widgets.GenChecksumFilename(path.String(), extension))
+		t.entryChecksum.SetText(widgets.GenChecksumFilename(path, extension).String())
 	}
 
 	return nil
@@ -128,13 +128,20 @@ func (t *GenerateTab) setupHandlers() {
 	t.btnBrowseDir.Connect("clicked", func() {
 		path, _ := t.entryDir.GetText()
 		if dir, ok := widgets.SelectDirectoryDialog(t.Window, "Select Source Directory", path); ok {
-			t.entryDir.SetText(dir)
+			dirPath, err := fs.NewCleanPath(dir)
+			if err != nil {
+				widgets.ShowError(t.Window, "Invalid Source Path", "Selected directory path is empty.")
+
+				return
+			}
+
+			t.entryDir.SetText(dirPath.String())
 
 			extension := t.cmbTxtAlgorithm.GetActiveID()
 			if t.chkBtnFlatPaths.GetActive() {
-				t.entryChecksum.SetText(widgets.GenChecksumFilenameFlat(dir, extension))
+				t.entryChecksum.SetText(widgets.GenChecksumFilenameFlat(dirPath, extension).String())
 			} else {
-				t.entryChecksum.SetText(widgets.GenChecksumFilename(dir, extension))
+				t.entryChecksum.SetText(widgets.GenChecksumFilename(dirPath, extension).String())
 			}
 		}
 	})
@@ -546,7 +553,7 @@ func (t *GenerateTab) setupContextMenu() {
 
 func (t *GenerateTab) revealSelectedFile(fullPath string) {
 	crash.Go("generateTab.revealSelectedFile", func() {
-		if err := reveal.Reveal(t.Ctx, fullPath); err != nil {
+		if err := reveal.Reveal(t.Ctx, fs.CleanPathFromTrusted(fullPath)); err != nil {
 			widgets.IdleAdd(t.Window, func() {
 				widgets.ShowError(t.Window, "Reveal Error",
 					fmt.Sprintf("Failed to open file manager:\n%v", err))
@@ -664,15 +671,17 @@ func (t *GenerateTab) updateExcludeLabel() {
 }
 
 func (t *GenerateTab) updateChecksumPathForFlatMode() {
-	inputDir, _ := t.entryDir.GetText()
-	if inputDir == "" {
+	inputRaw, _ := t.entryDir.GetText()
+	inputDir := fs.NewOptionalCleanPath(inputRaw)
+	if inputDir.IsZero() {
 		return
 	}
 
 	extension := t.cmbTxtAlgorithm.GetActiveID()
 	checksumPath, _ := t.entryChecksum.GetText()
 
-	var expected, opposite string
+	var expected, opposite fs.CleanPath
+
 	if t.chkBtnFlatPaths.GetActive() {
 		expected = widgets.GenChecksumFilenameFlat(inputDir, extension)
 		opposite = widgets.GenChecksumFilename(inputDir, extension)
@@ -681,7 +690,7 @@ func (t *GenerateTab) updateChecksumPathForFlatMode() {
 		opposite = widgets.GenChecksumFilenameFlat(inputDir, extension)
 	}
 
-	if checksumPath == "" || checksumPath == opposite {
-		t.entryChecksum.SetText(expected)
+	if checksumPath == "" || checksumPath == opposite.String() {
+		t.entryChecksum.SetText(expected.String())
 	}
 }

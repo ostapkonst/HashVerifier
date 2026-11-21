@@ -11,6 +11,7 @@ import (
 
 	"github.com/ostapkonst/HashVerifier/internal/appmeta"
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // ChangeFileExtension returns filename with its existing extension replaced by ext (or appended when none).
@@ -25,23 +26,22 @@ func ChangeFileExtension(filename, ext string) string {
 }
 
 // GenChecksumFilename returns directory+ext for hierarchical output; "" when directory is a root path.
-func GenChecksumFilename(directory, ext string) string {
+func GenChecksumFilename(directory fs.CleanPath, ext string) fs.CleanPath {
 	if IsRootPath(directory) {
-		return ""
+		return fs.CleanPath{}
 	}
 
-	// Clean first: a trailing separator would turn "dir+ext" into the hidden dot-file "dir/.ext".
-	return filepath.Clean(directory) + ext
+	return fs.CleanPathFromTrusted(directory.String() + ext)
 }
 
 // GenChecksumFilenameFlat returns directory/checksums+ext so flat output writes inside the source directory.
-func GenChecksumFilenameFlat(directory, ext string) string {
-	return filepath.Join(directory, "checksums"+ext)
+func GenChecksumFilenameFlat(directory fs.CleanPath, ext string) fs.CleanPath {
+	return fs.CleanPathFromTrusted(filepath.Join(directory.String(), "checksums"+ext))
 }
 
 // IsRootPath reports whether path is a filesystem root (e.g., "/" or "C:\").
-func IsRootPath(path string) bool {
-	clean := filepath.Clean(path)
+func IsRootPath(path fs.CleanPath) bool {
+	clean := filepath.Clean(path.String())
 	return filepath.Dir(clean) == clean
 }
 

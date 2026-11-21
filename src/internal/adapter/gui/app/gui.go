@@ -22,6 +22,7 @@ import (
 	settings "github.com/ostapkonst/HashVerifier/internal/driver/yamlconfig"
 	"github.com/ostapkonst/HashVerifier/internal/platform/crash"
 	"github.com/ostapkonst/HashVerifier/internal/platform/flatpak"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 	"github.com/ostapkonst/HashVerifier/internal/platform/opendocs"
 	"github.com/ostapkonst/HashVerifier/internal/platform/shutdown"
 )
@@ -96,9 +97,9 @@ func Run(path string, noConfig bool) error {
 
 	// Open-document callbacks (double-click, "Open With", Dock drops) are dispatched by
 	// AppKit on the main thread's run loop; Install before gtk.Main so startup opens land.
-	opendocs.Install(func(p string) {
+	opendocs.Install(func(p fs.CleanPath) {
 		widgets.IdleAdd(app.window, func() {
-			app.fillTabAndSwitch(p)
+			app.fillTabAndSwitch(p.String())
 			// macOS activates the app on an open-document event but does not restore a
 			// minimized window; Present deiconifies and raises it.
 			app.window.Present()

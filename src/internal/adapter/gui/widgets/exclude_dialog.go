@@ -233,13 +233,13 @@ func (d *ExcludeDialog) buildList(existing []exclude.Rule) error {
 
 	var hiddenChecker *fs.HiddenChecker
 	if d.skipHidden {
-		hiddenChecker = fs.NewHiddenChecker(d.inputDir.String())
+		hiddenChecker = fs.NewHiddenChecker(d.inputDir)
 	}
 
 	for _, entry := range entries {
 		fullPath := fs.CleanPathFromTrusted(filepath.Join(d.inputDir.String(), entry.Name()))
 
-		if hiddenChecker.IsHidden(entry.Name()) {
+		if hiddenChecker.IsHidden(fs.CleanPathFromTrusted(entry.Name())) {
 			continue
 		}
 
