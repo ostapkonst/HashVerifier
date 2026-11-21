@@ -19,7 +19,7 @@ This document contains information for developers and builders of the project.
 
 - A macOS host matching the target architecture (`make macos-arm64` on Apple Silicon, `make macos-amd64` on Intel), with Xcode Command Line Tools (or a full Xcode installation).
 - Perl 5 with the `XML::Parser` module (`brew install perl-xml-parser`), required by GTK-OSX's `intltool`.
-- The first run builds the GTK-OSX dependency silo via jhbuild (expect 1–2 hours; later runs reuse `~/gtk/inst`). Force a rebuild with `FORCE_GTK_OSX_REBUILD=1 make macos-arm64`.
+- The first run builds the GTK-OSX dependency silo via jhbuild (expect 1–2 hours; later runs reuse `~/gtk/inst`). `FORCE_GTK_OSX_REBUILD=1 make macos-arm64` bypasses the reuse check and reruns the jhbuild step; remove `~/gtk/inst` first for a from-scratch rebuild.
 - With a preinstalled Rust (rustup), `cargo-c` is installed into it automatically (required by librsvg); otherwise the toolchain bootstraps its own Rust.
 
 **For Docker build:**
@@ -84,7 +84,8 @@ HashVerifier/
 │   ├── macos/            # GTK-OSX silo prep, .app bundle, DMG build/verify/diagnose, PNG icons
 │   ├── windows/          # Inno Setup script, VERSIONINFO, ICO icons
 │   ├── extra-dependencies.txt
-│   └── generate-notices.go
+│   ├── generate-notices.go
+│   └── validate.sh
 ├── docs/                 # Documentation
 ├── flatpak/              # Required to publish an application on Flathub
 ├── src/                  # Go source code
@@ -159,7 +160,7 @@ Syslog and Unified Logging carry a ~1 KB payload per entry, so a long report is 
 
 A few long-lived infrastructure goroutines are started directly instead: the `driver/yamlconfig` save worker (which recovers and logs its own panics), the GUI shutdown waiter in `adapter/gui/app` (which defers its own `crash.Recover`), and the internals of `platform/shutdown` and `platform/crash`.
 
-A recovered panic triggers `os.Exit(2)` after sinks complete, so stderr carries the metadata plus a footer pointing to the OS log and the issue tracker; the OS log sinks carry the same report including the full goroutine stack. The reporter is always active, even under `HASHVERIFIER_NO_CONFIG=1` — otherwise ephemeral CI runs lose crash detail.
+A recovered panic triggers `os.Exit(2)` after sinks complete, so stderr carries the metadata plus a footer pointing to the OS log and the issue tracker; the OS log sinks carry the same report including the goroutine stack (captured up to 64 KiB). The reporter is always active, even under `HASHVERIFIER_NO_CONFIG=1` — otherwise ephemeral CI runs lose crash detail.
 
 Panics raised on the GTK thread itself (signal handlers, `widgets.IdleAdd` callbacks) unwind through the C frames of `gtk_main()` back into the main goroutine and are caught by its `crash.Recover` defer, so sinks are written before `os.Exit(2)` cuts the process short.
 

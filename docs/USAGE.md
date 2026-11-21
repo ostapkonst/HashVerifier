@@ -33,7 +33,7 @@ The window has four tabs:
 - **Hash** — hash a single file with one or more algorithms, with optional export via *Export hash*: the output name must carry the exported algorithm's extension, so the written line always verifies under the algorithm that produced it. Every supported algorithm is listed in the table; the checked ones come from the `hash.algorithms` setting. A file whose name carries an embedded checksum under the configured `discover.sources_dialog.name_format` (default: `movie [1a2b3c4d].mkv`) has the CRC-32 row checked automatically and the checksum from its name placed into the search field when the file is picked with *Browse*, dropped onto the window, or opened from the launcher — the choice is saved, so it stays checked afterwards. The search field turns green when a computed hash matches it and red when hashes were computed but none of them matches; a file without an embedded checksum leaves the field unchanged. An invalid persisted format is reset to the built-in default when settings load; if an invalid value nevertheless reaches the Hash tab in memory, the lookup is skipped and a warning is logged.
 - **Discover** — scan files and directories for CRC-32 checksums embedded in names, then report, add, fix, or remove them.
 
-The active tab, window geometry, and column layout are saved automatically. Tab order is read from `window.tab_order` in `settings.yaml`.
+The active tab, window geometry, and each tab's column order and sort are saved automatically. Tab order is read from `window.tab_order` in `settings.yaml`.
 
 > **Version.** The application version is shown in the GUI's *About* dialog, opened from the information icon at the right end of the header bar.
 
@@ -86,7 +86,7 @@ An empty flag value (e.g. `--algorithm ""`) is treated as unset and falls back t
 >
 > **Symlink loops are not detected.** A directory symlink that points into its own tree is descended into again, so the files below it are listed once per path. With two or more such symlinks the number of paths grows without bound and the run never finishes.
 
-> **Exclude matching and case sensitivity.** `--exclude` matches a top-level tree entry by name — the entry itself, and its contents if it's a directory. Matching is component-aware (`build` excludes `build/x` but not `build-tools/x`). Both `build` and `build/` are accepted and equivalent. A rule with a slash (e.g. `build/out.o`) matches that single rel path; use a top-level directory name (e.g. `build/`) to exclude every file beneath it. On Windows and macOS the default filesystem is case-insensitive, so matching is case-insensitive there; on Linux matching is case-sensitive. Repeat `--exclude` with each casing you need to cover on a case-sensitive filesystem.
+> **Exclude matching and case sensitivity.** `--exclude` matches a top-level tree entry by name — the entry itself, and its contents if it's a directory. Matching is component-aware (`build` excludes `build/x` but not `build-tools/x`). Both `build` and `build/` are accepted and equivalent. A rule with a slash (e.g. `build/out.o`) matches that single rel path; use a top-level directory name (e.g. `build/`) to exclude every file beneath it. Matching is case-insensitive on Windows and macOS and case-sensitive on Linux, following the host OS convention rather than an individual volume's case sensitivity. Repeat `--exclude` with each casing you need to cover on a case-sensitive filesystem.
 
 > **Skip hidden.** With `--skip-hidden` (or `generate.skip_hidden: true`), entries that the host platform marks hidden are skipped like excluded files: a name starting with `.` on Unix (on the entry itself or any parent directory below the source), or the hidden file attribute (on the file or any parent directory below the source) on Windows. Hidden files are counted as **skipped** and are not written to the checksum file; the GUI Exclude dialog hides them too when *Skip hidden* is enabled. The source directory itself is never treated as hidden, so pointing the generator at a hidden directory still hashes what it holds.
 
@@ -153,7 +153,7 @@ Scans files and directories for checksums embedded in file names according to th
 | `%HASH` | CRC-32 checksum (8 hex characters) |
 | `%DOTEXT` | Extension including its leading dot (empty when the name has none) |
 
-Each placeholder must appear exactly once, `%DOTEXT` must be last, and the format must not contain `/`, `\`, or NUL. A dotfile such as `.hidden` is treated as extensionless; `archive.tar.gz` splits into `archive.tar` + `.gz`. Names that do not match the configured format are treated as having no embedded checksum; changing the format does not migrate existing names automatically. The Discover dialog disables its action button while the field is invalid, and an invalid value in `settings.yaml` is reset to the default when the file is loaded.
+Each placeholder must appear exactly once, `%DOTEXT` must be last, and the format must not contain `/`, `\`, or NUL. A dotfile such as `.hidden` is treated as extensionless; `archive.tar.gz` splits into `archive.tar` + `.gz`. Names that do not match the configured format are treated as having no embedded checksum; when several 8-hex sequences fit, the greedy `%FILENAME` capture selects the last one; a literal `%` is not supported, only the three placeholders are recognized; changing the format does not migrate existing names automatically. The Discover dialog disables its action button while the field is invalid, and an invalid value in `settings.yaml` is reset to the default when the file is loaded.
 
 **Checksum actions:**
 
@@ -315,7 +315,7 @@ A file that **failed** to hash is a different case: it is still written to the c
 | `MISMATCH` | File hash differs — file may be corrupted |
 | `UNREADABLE` | File could not be read — missing or permission denied |
 
-Verifying a file that was recorded with an all-zero digest reports `MISMATCH` (the digest cannot match) or `UNREADABLE` (the file is gone or unreadable).
+Verifying a file that was recorded with an all-zero digest normally reports `MISMATCH`, or `UNREADABLE` when the file cannot be read; the exception is a digest that genuinely matches the content — an empty file verified against a CRC-32 zero placeholder reports `MATCHED`.
 
 ## Exit Codes (CLI Mode)
 
@@ -323,7 +323,7 @@ Verifying a file that was recorded with an all-zero digest reports `MISMATCH` (t
 |------|---------|------|
 | `0` | Success | All files processed/verified successfully |
 | `1` | Any error | Argument errors, refuse overwrite (use `--force`), missing/unreadable files, write failures, partial failures (mismatch/unreadable), permission denied, invalid algorithm, `config edit` could not parse, start, or run the configured editor, etc. |
-| `2` | Panic | Recovered panic from a goroutine wrapped by the crash reporter (`crash.Go` / `crash.Recover`); stderr contains the metadata with a "see system log" hint and a link to the issue tracker; OS log (`journalctl`, Unified Log, Event Viewer, syslog) carries the same report including the full stack |
+| `2` | Panic | Recovered panic from a goroutine wrapped by the crash reporter (`crash.Go` / `crash.Recover`); stderr contains the metadata with a "see system log" hint and a link to the issue tracker; OS log (`journalctl`, Unified Log, Event Viewer, syslog) carries the same report including the goroutine stack (captured up to 64 KiB) |
 | `78` | Configuration error | `config show`: settings file is corrupt (unparseable YAML) or unreadable; `config edit` only: `--no-config` mode rejected, no text editor configured, the settings file could not be prepared (permissions/disk), or the edited file turned out to be corrupt or unreadable; `config reset` only: filesystem error (permissions/disk) or `--no-config` mode rejected |
 | `130` | Canceled | Operation canceled by a termination signal (SIGINT/SIGTERM/SIGQUIT), a second signal during shutdown, or a shutdown timeout |
 

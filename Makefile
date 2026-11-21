@@ -247,7 +247,7 @@ help:
 	@echo ""
 	@echo "Flatpak Targets:"
 	@echo "  flatpak              Build Flatpak package (requires flatpak-builder)"
-	@echo "  flatpak-run          Build and run Flatpak package"
+	@echo "  flatpak-run          Run the built Flatpak package (run 'make flatpak' first)"
 	@echo "  flatpak-down         Uninstall Flatpak application and remove local repository"
 	@echo "  flatpak-validate     Validate Flatpak manifest and metainfo files"
 	@echo ""
