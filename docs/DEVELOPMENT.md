@@ -19,7 +19,7 @@ This document contains information for developers and builders of the project.
 
 - A macOS host matching the target architecture (`make macos-arm64` on Apple Silicon, `make macos-amd64` on Intel), with Xcode Command Line Tools (or a full Xcode installation).
 - Perl 5 with the `XML::Parser` module (`brew install perl-xml-parser`), required by GTK-OSX's `intltool`.
-- The first run builds the GTK-OSX dependency silo via jhbuild (expect 1–2 hours; later runs reuse `~/gtk/inst`). `FORCE_GTK_OSX_REBUILD=1 make macos-arm64` bypasses the reuse check and reruns the jhbuild step; remove `~/gtk/inst` first for a from-scratch rebuild.
+- The first run builds the GTK-OSX dependency silo via jhbuild (expect 1–2 hours; later runs reuse `~/gtk/inst`). `FORCE_GTK_OSX_REBUILD=1 make macos-arm64` bypasses the reuse check.
 - With a preinstalled Rust (rustup), `cargo-c` is installed into it automatically (required by librsvg); otherwise the toolchain bootstraps its own Rust.
 
 **For Docker build:**
@@ -102,7 +102,7 @@ HashVerifier/
 │       │   ├── cli/      # One package per subcommand (generate, verify, hash, discover, config) plus base/ for shared helpers
 │       │   └── gui/      # GTK3 interface: app/ lifecycle, base/ shared tab infrastructure, widgets/ shared UI, and one package per tab (generate, verify, hash, discover)
 │       ├── driver/       # YAML settings persistence + validation + display (yamlconfig package)
-│       └── platform/     # Cross-platform infrastructure (crash, editor, eol, env, errs, fs, opendocs, shutdown, flatpak, reveal)
+│       └── platform/     # Cross-platform infrastructure (crash, editor, env, eol, errs, flatpak, fs, opendocs, reveal, shutdown)
 ├── .dockerignore         # Docker build context exclusions
 ├── .gitattributes        # Git attributes (line endings, binary files)
 ├── .gitignore            # Git ignore rules
@@ -113,7 +113,7 @@ HashVerifier/
 └── THIRD_PARTY_NOTICES   # Third-party software notices
 ```
 
-### Maintaining this section
+### Maintaining This Section
 
 The tree above is the canonical map of `src/internal/` and **must stay in sync with the codebase**. Update it in the same commit whenever you:
 
@@ -129,7 +129,7 @@ The codebase follows a layered architecture:
 - **`domain/`** — Algorithms, format rules, and local file/stream helpers. No framework, adapter, or settings dependencies; the only platform dependency is `platform/fs`, which itself depends on no other layer.
 - **`service/`** — Use-case orchestration. Wires domain types into workflows (generate / verify / hash / discover).
 - **`driver/`** — Concrete I/O implementations (YAML persistence lives here).
-- **`platform/`** — OS and runtime infrastructure (crash, editor, eol, env, errs, fs, opendocs, shutdown, flatpak, reveal).
+- **`platform/`** — OS and runtime infrastructure (crash, editor, env, eol, errs, flatpak, fs, opendocs, reveal, shutdown).
 - **`adapter/`** — User-facing interfaces. Each adapter is independently swappable:
   - `adapter/cli` is a Cobra command tree. One package per subcommand (`generate`, `verify`, `hash`, `discover`, `config`).
   - `adapter/gui` is a GTK3 graphical interface. One package per tab (`generate`, `verify`, `hash`, `discover`).
@@ -147,7 +147,7 @@ The codebase follows a layered architecture:
 - **Directory walk:** [godirwalk](https://github.com/karrick/godirwalk)
 - **Settings format:** [yaml.v3](https://gopkg.in/yaml.v3)
 
-## Crash reporting
+## Crash Reporting
 
 Every goroutine that runs user-triggered work must use `crash.Go(name, fn)` instead of bare `go fn`; the main goroutine defers `crash.Recover()`. This routes any recovered panic to the configured Sinks:
 
@@ -182,7 +182,7 @@ Existing **"why"** comments (such as the C-macro ordering in `drag_dest_unset.go
 
 All comments are in English; see [Notes](#notes) for the spelling convention. Tool directives such as `//nolint:*`, `//go:embed`, `// #cgo`, `// #include`, and C macros are kept **verbatim** since the tooling depends on them.
 
-### Error combining order
+### Error Combining Order
 
 When combining two errors via `errors.Join(a, b)` or `fmt.Errorf("%w: %w", a, b)`, place the **first-occurred (root) cause FIRST**. The `platform/errs` package walks the error chain via `Unwrap() []error` and returns the **first** non-nil peer to `UnwrapAndNormalize`, which then formats that text for the user. Concretely:
 

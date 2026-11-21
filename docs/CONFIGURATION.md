@@ -141,16 +141,16 @@ Typical use cases: CI/automation, ephemeral containers, Flatpak or sandbox runs 
 
 | Value | Selected files |
 |-------|----------------|
-| `with_checksum` | Names that embed a CRC-32 |
+| `with_checksum` | Names that match the configured name format |
 | `all` | Every file |
-| `without_checksum` | Names that do not embed a CRC-32 |
+| `without_checksum` | Names that do not match the configured name format |
 
 **Action values:**
 
 | Value | Behavior |
 |-------|----------|
 | `report_only` | Verify checksums; never rename files |
-| `add_missing` | Add checksums to names without one; existing checksums are verified, not fixed |
+| `add_missing` | Add a checksum to names without one; existing checksums are verified, not fixed |
 | `add_or_fix` | Add missing checksums and replace mismatched ones |
 | `remove` | Remove embedded checksums without reading the file contents |
 
@@ -162,7 +162,7 @@ Typical use cases: CI/automation, ephemeral containers, Flatpak or sandbox runs 
 | `%HASH` | CRC-32 checksum (8 hex characters) |
 | `%DOTEXT` | Extension including its leading dot (empty when the name has none) |
 
-The format must contain each placeholder exactly once, must place `%DOTEXT` last, and must not contain `/`, `\`, or NUL. The default `%FILENAME [%HASH]%DOTEXT` preserves the historical bracketed layout (`clip.mkv` → `clip [1a2b3c4d].mkv`). Names that do not match the configured format are treated as having no embedded checksum; when several 8-hex sequences fit, the greedy `%FILENAME` capture selects the last one, and a literal `%` is not supported. An invalid `name_format` is reset to the default when the file is loaded, like the other settings; the Discover dialog keeps its action button disabled until the field is valid, and an explicit non-empty invalid `--name-format` is rejected before the run; an empty value counts as unset, like other string flags. Validation covers placeholders, order, path separators, and NUL only; a layout that produces a name invalid for the host filesystem makes the affected rename fail.
+The format must contain each placeholder exactly once, must place `%DOTEXT` last, and must not contain `/`, `\`, or NUL. The default `%FILENAME [%HASH]%DOTEXT` preserves the historical bracketed layout (`clip.mkv` → `clip [1a2b3c4d].mkv`). Names that do not match the configured format are treated as having no embedded checksum. An invalid `name_format` is reset to the default when the file is loaded, like the other settings; the Discover dialog keeps its action button disabled until the field is valid, and an explicit non-empty invalid `--name-format` is rejected before the run; an empty value counts as unset, like other string flags. Validation covers placeholders, order, path separators, and NUL only; a layout that produces a name invalid for the host filesystem makes the affected rename fail.
 
 ### Flatpak Settings
 

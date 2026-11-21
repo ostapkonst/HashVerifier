@@ -2,7 +2,7 @@
 
 ## GUI Mode
 
-The root command is a GUI launcher. **Any single command-line token opens the GUI as a literal path** — even strings that look like CLI commands (`generate`, `verify`, `hash`, `discover`, `config`) or flags (`-v`, `--version`, `-h`, `--help`). The mode is chosen by token count before any flag parsing: with 0–1 tokens the GUI opens; with 2+ tokens the CLI is used, a leading `--no-config` is parsed as the global flag, and the first non-flag token is the command name (see [CLI Mode](#cli-mode)).
+The root command is a GUI launcher. **Any single command-line token opens the GUI as a literal path** — even strings that look like CLI commands (`generate`, `verify`, `hash`, `discover`, `config`) or flags (`-v`, `--version`, `-h`, `--help`). The mode is chosen by token count before any flag parsing: with 0–1 tokens the GUI opens; with 2+ tokens the CLI is used, the root persistent `--no-config` is parsed as the global flag, and the first non-flag token is the command name (see [CLI Mode](#cli-mode)).
 
 ```bash
 # Launch GUI (no path)
@@ -30,7 +30,7 @@ The window has four tabs:
 
 - **Generate** — pick an input directory and output checksum file; the options cover the same ground as the `generate` CLI flags (follow symlinks, sort paths, flat paths, skip hidden, algorithm, exclude), though algorithm selection and exclude granularity differ (see the notes below); an overwrite always asks for confirmation.
 - **Verify** — pick a checksum file and verify the files it references.
-- **Hash** — hash a single file with one or more algorithms, with optional export via *Export hash*: the output name must carry the exported algorithm's extension, so the written line always verifies under the algorithm that produced it. Every supported algorithm is listed in the table with its digest width in bits; the checked ones come from the `hash.algorithms` setting. Right-click a row to copy the algorithm, bit length, or hashsum, or to export the computed hash. A file whose name carries an embedded checksum under the configured `discover.sources_dialog.name_format` (default: `movie [1a2b3c4d].mkv`) has the CRC-32 row checked automatically and the checksum from its name placed into the search field when the file is picked with *Browse*, dropped onto the window, or opened from the launcher — the choice is saved, so it stays checked afterwards. The search field turns green when a computed hash matches it and red when hashes were computed but none of them matches; a file without an embedded checksum leaves the field unchanged. An invalid persisted format is reset to the built-in default when settings load; if an invalid value nevertheless reaches the Hash tab in memory, the lookup is skipped and a warning is logged.
+- **Hash** — hash a single file with one or more algorithms, with optional export via *Export hash*: the output name must carry the exported algorithm's extension, so the written line always verifies under the algorithm that produced it. Every supported algorithm is listed in the table with its digest width in bits; the checked ones come from the `hash.algorithms` setting. A file whose name carries an embedded checksum under the configured `discover.sources_dialog.name_format` (default: `filename [1a2b3c4d].ext`) has the CRC-32 row checked automatically and the checksum from its name placed into the search field when the file is picked with *Browse*, dropped onto the window, or opened from the launcher — the choice is saved, so it stays checked afterwards. The search field turns green when a computed hash matches it and red when hashes were computed but none of them matches; a file without an embedded checksum leaves the field unchanged. An invalid persisted format is reset to the built-in default when settings load; if an invalid value nevertheless reaches the Hash tab in memory, the lookup is skipped and a warning is logged.
 - **Discover** — scan files and directories for CRC-32 checksums embedded in names, then report, add, fix, or remove them.
 
 The active tab, window geometry, and each tab's column order and sort are saved automatically. Tab order is read from `window.tab_order` in `settings.yaml`.
@@ -52,11 +52,11 @@ The active tab, window geometry, and each tab's column order and sort are saved 
 > - **Overwrite prompt** — Generate and the Hash tab's export ask for confirmation before replacing an existing file.
 > - **Flatpak** — when running as a Flatpak package, a startup warning explains the sandbox limits and can be suppressed with *Don't show this warning again*.
 
-> **One operation at a time.** While a run is active, the other tabs' Start buttons are disabled, auto-start from *Browse* is suppressed, and drag-and-drop is refused (no-drop cursor); tabs stay switchable. Everything re-enables when the run ends. On macOS, a file opened from Finder or the Dock is ignored (the window is raised).
+> **One operation at a time.** While a run is active, the other tabs' Start buttons are disabled, auto-start from *Browse* is suppressed, and drag-and-drop is refused (no-drop cursor); tabs stay switchable. Everything re-enables when the run ends. While a run is active on macOS, a file opened from Finder or the Dock is ignored (the window is raised).
 
 ## CLI Mode
 
-CLI mode is triggered by 2+ command-line tokens (flags count). A leading `--no-config` is parsed as a global persistent flag; the first non-flag token is the command name (`generate`, `verify`, `hash`, `discover`, `config`, plus Cobra's built-in `help` and `completion`), and the rest are forwarded to it.
+CLI mode is triggered by 2+ command-line tokens (flags count). The root persistent `--no-config` flag is parsed as the global flag; the first non-flag token is the command name (`generate`, `verify`, `hash`, `discover`, `config`, plus Cobra's built-in `help` and `completion`), and the rest are forwarded to it.
 
 > **Windows has no CLI.** The Windows package ships the GUI only: every invocation starts the GUI, and only the first argument is used — as a literal path to open. `HASHVERIFIER_NO_CONFIG=1` still selects ephemeral mode there.
 
@@ -86,7 +86,7 @@ An empty flag value (e.g. `--algorithm ""`) is treated as unset and falls back t
 >
 > **Symlink loops are not detected.** A directory symlink that points into its own tree is descended into again, so the files below it are listed once per path. With two or more such symlinks the number of paths grows without bound and the run never finishes.
 
-> **Exclude matching and case sensitivity.** `--exclude` matches a top-level tree entry by name — the entry itself, and its contents if it's a directory. Matching is component-aware (`build` excludes `build/x` but not `build-tools/x`). Both `build` and `build/` are accepted and equivalent. A rule with a slash (e.g. `build/out.o`) matches that single rel path; use a top-level directory name (e.g. `build/`) to exclude every file beneath it. Matching is case-insensitive on Windows and macOS and case-sensitive on Linux, following the host OS convention rather than an individual volume's case sensitivity. Repeat `--exclude` with each casing you need to cover on a case-sensitive filesystem.
+> **Exclude matching and case sensitivity.** `--exclude` matches a top-level tree entry by name — the entry itself, and its contents if it's a directory. Matching is component-aware (`build` excludes `build/x` but not `build-tools/x`). Both `build` and `build/` are accepted and equivalent. A rule with a slash (e.g. `build/out.o`) matches that single rel path; use a top-level directory name (e.g. `build/`) to exclude every file beneath it. Matching is case-insensitive on Windows and macOS and case-sensitive on Linux. Repeat `--exclude` with each casing you need to cover on a case-sensitive filesystem.
 
 > **Skip hidden.** With `--skip-hidden` (or `generate.skip_hidden: true`), entries that the host platform marks hidden are skipped like excluded files: a name starting with `.` on Unix (on the entry itself or any parent directory below the source), or the hidden file attribute (on the file or any parent directory below the source) on Windows. Hidden files are counted as **skipped** and are not written to the checksum file; the GUI Exclude dialog hides them too when *Skip hidden* is enabled. The source directory itself is never treated as hidden, so pointing the generator at a hidden directory still hashes what it holds.
 
@@ -118,7 +118,7 @@ SUMS-style filenames (e.g., `SHA256SUMS`, `MD5SUMS`, `BLAKE3SUMS`, `SFVSUMS.TXT`
 
 Algorithms are determined from the `hash.algorithms` configuration setting. The `--algorithms` flag overrides the config and accepts a comma-separated list or repeated flags. Each algorithm must include a leading dot (e.g., `.md5`, `.sha256`). An empty `--algorithms ""` is treated as unset and falls back to the `hash.algorithms` setting.
 Use `--export` to write a checksum line to file. Repeat the flag to export multiple algorithms at once; the algorithm is inferred from the file extension (`.sha256`, `.md5`, etc.). Pass `--force` to overwrite existing files (refused by default). Each exported algorithm must be listed in `--algorithms` (or the default `hash.algorithms` setting).
-Use `--no-config` (or `HASHVERIFIER_NO_CONFIG=1`) for reproducible behavior in scripts and CI — built-in defaults (`md5`, `sha1`, `sha256`) are used instead of the user's `hash.algorithms` from `settings.yaml`.
+Use `--no-config` (or `HASHVERIFIER_NO_CONFIG=1`) for reproducible behavior in scripts and CI — built-in defaults (`.md5`, `.sha1`, `.sha256`) are used instead of the user's `hash.algorithms` from `settings.yaml`.
 
 ### Discover Files
 
@@ -153,7 +153,7 @@ Scans files and directories for checksums embedded in file names according to th
 | `%HASH` | CRC-32 checksum (8 hex characters) |
 | `%DOTEXT` | Extension including its leading dot (empty when the name has none) |
 
-Each placeholder must appear exactly once, `%DOTEXT` must be last, and the format must not contain `/`, `\`, or NUL. A dotfile such as `.hidden` is treated as extensionless; `archive.tar.gz` splits into `archive.tar` + `.gz`. Names that do not match the configured format are treated as having no embedded checksum; when several 8-hex sequences fit, the greedy `%FILENAME` capture selects the last one; a literal `%` is not supported, only the three placeholders are recognized; changing the format does not migrate existing names automatically. The Discover dialog disables its action button while the field is invalid, and an invalid value in `settings.yaml` is reset to the default when the file is loaded.
+Each placeholder must appear exactly once, `%DOTEXT` must be last, and the format must not contain `/`, `\`, or NUL. A dotfile such as `.hidden` is treated as extensionless; `archive.tar.gz` splits into `archive.tar` + `.gz`. Names that do not match the configured format are treated as having no embedded checksum; changing the format does not migrate existing names automatically. The Discover dialog disables its action button while the field is invalid, and an invalid value in `settings.yaml` is reset to the default when the file is loaded.
 
 **Checksum actions:**
 
@@ -315,7 +315,7 @@ A file that **failed** to hash is a different case: it is still written to the c
 | `MISMATCH` | File hash differs — file may be corrupted |
 | `UNREADABLE` | File could not be read — missing or permission denied |
 
-Verifying a file that was recorded with an all-zero digest normally reports `MISMATCH`, or `UNREADABLE` when the file cannot be read; the exception is a digest that genuinely matches the content — an empty file verified against a CRC-32 zero placeholder reports `MATCHED`.
+Verifying a file recorded with an all-zero digest reports `MISMATCH` or `UNREADABLE`; it reports `MATCHED` only when the computed digest is also zero, as for an empty CRC-32 file.
 
 ## Exit Codes (CLI Mode)
 
@@ -323,7 +323,7 @@ Verifying a file that was recorded with an all-zero digest normally reports `MIS
 |------|---------|------|
 | `0` | Success | All files processed/verified successfully |
 | `1` | Any error | Argument errors, refuse overwrite (use `--force`), missing/unreadable files, write failures, partial failures (mismatch/unreadable), permission denied, invalid algorithm, `config edit` could not parse, start, or run the configured editor, etc. |
-| `2` | Panic | Recovered panic from a goroutine wrapped by the crash reporter (`crash.Go` / `crash.Recover`); stderr contains the metadata with a "see system log" hint and a link to the issue tracker; OS log (`journalctl`, Unified Log, Event Viewer, syslog) carries the same report including the goroutine stack (captured up to 64 KiB) |
+| `2` | Panic | Recovered panic from a goroutine wrapped by the crash reporter (`crash.Go` / `crash.Recover`); stderr contains the metadata with a "see system log" hint and a link to the issue tracker; OS log (`journalctl`, Unified Log, Event Viewer, syslog) carries the same report including the goroutine stack |
 | `78` | Configuration error | `config show`: settings file is corrupt (unparseable YAML) or unreadable; `config edit` only: `--no-config` mode rejected, no text editor configured, the settings file could not be prepared (permissions/disk), or the edited file turned out to be corrupt or unreadable; `config reset` only: filesystem error (permissions/disk) or `--no-config` mode rejected |
 | `130` | Canceled | Operation canceled by a termination signal (SIGINT/SIGTERM/SIGQUIT), a second signal during shutdown, or a shutdown timeout |
 
