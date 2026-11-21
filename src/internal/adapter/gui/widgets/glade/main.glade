@@ -1583,19 +1583,6 @@ Author: ostapkonst
                             <child>
                               <object class="GtkTreeViewColumn">
                                 <property name="resizable">True</property>
-                                <property name="title" translatable="yes">Algorithm</property>
-                                <property name="reorderable">True</property>
-                                <child>
-                                  <object class="GtkCellRendererText"/>
-                                  <attributes>
-                                    <attribute name="text">0</attribute>
-                                  </attributes>
-                                </child>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkTreeViewColumn">
-                                <property name="resizable">True</property>
                                 <property name="title" translatable="yes">Bits</property>
                                 <property name="reorderable">True</property>
                                 <property name="alignment">1</property>
@@ -1605,6 +1592,19 @@ Author: ostapkonst
                                   </object>
                                   <attributes>
                                     <attribute name="text">4</attribute>
+                                  </attributes>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkTreeViewColumn">
+                                <property name="resizable">True</property>
+                                <property name="title" translatable="yes">Algorithm</property>
+                                <property name="reorderable">True</property>
+                                <child>
+                                  <object class="GtkCellRendererText"/>
+                                  <attributes>
+                                    <attribute name="text">0</attribute>
                                   </attributes>
                                 </child>
                               </object>

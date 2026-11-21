@@ -219,7 +219,7 @@ func DefaultSettings() *SettingsBase {
 		},
 		Hash: HashSettings{
 			Algorithms:  []string{".md5", ".sha1", ".sha256"},
-			ColumnOrder: []string{"algorithm", "bits", "hashsum"},
+			ColumnOrder: []string{"bits", "algorithm", "hashsum"},
 			HashOnOpen:  true,
 		},
 		Discover: DiscoverSettings{
