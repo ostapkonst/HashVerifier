@@ -15,6 +15,7 @@ import (
 	"github.com/ostapkonst/HashVerifier/internal/adapter/gui/base"
 	"github.com/ostapkonst/HashVerifier/internal/adapter/gui/widgets"
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
+	"github.com/ostapkonst/HashVerifier/internal/domain/checksum"
 	"github.com/ostapkonst/HashVerifier/internal/domain/exclude"
 	"github.com/ostapkonst/HashVerifier/internal/domain/result"
 	"github.com/ostapkonst/HashVerifier/internal/domain/walk"
@@ -278,7 +279,7 @@ func (t *GenerateTab) onStart() {
 			return
 		}
 
-		var dirPrefix string
+		var dirPrefix checksum.Path
 
 		if !flatPaths {
 			var err error
@@ -319,7 +320,7 @@ func (t *GenerateTab) onStart() {
 			Str("input_dir", inputDir.String()).
 			Str("output_file", outputFile.String()).
 			Str("algorithm", cfg.Algorithm.String()).
-			Str("dir_prefix", cfg.DirPrefix).
+			Str("dir_prefix", cfg.DirPrefix.String()).
 			Bool("follow_symbolic_links", cfg.FollowSymbolicLinks).
 			Bool("sort_paths", cfg.SortPaths).
 			Bool("skip_hidden", cfg.SkipHidden).

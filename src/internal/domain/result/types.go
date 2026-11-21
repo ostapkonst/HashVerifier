@@ -5,6 +5,7 @@ package result
 import (
 	"time"
 
+	"github.com/ostapkonst/HashVerifier/internal/domain/checksum"
 	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
@@ -15,7 +16,7 @@ const ProgressUpdateInterval = 50 * time.Millisecond
 // VerifyResult is one file's verify outcome — emitted as the verifier streams so the
 // GUI can render rows as they complete.
 type VerifyResult struct {
-	Path         fs.CleanPath
+	Path         checksum.Path
 	FullPath     fs.CleanPath
 	ActualHash   string
 	ExpectedHash string
@@ -28,7 +29,7 @@ type VerifyResult struct {
 // GUI can render rows as they complete. Note carries raw informational text (the skip reason),
 // while Err carries a failure only.
 type GenerateResult struct {
-	RelPath   fs.CleanPath
+	RelPath   checksum.Path
 	FullPath  fs.CleanPath
 	Hash      string
 	ReadBytes int64

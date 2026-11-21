@@ -9,6 +9,7 @@ import (
 
 	"github.com/ostapkonst/HashVerifier/internal/appmeta"
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
+	"github.com/ostapkonst/HashVerifier/internal/domain/checksum"
 	"github.com/ostapkonst/HashVerifier/internal/domain/exclude"
 	"github.com/ostapkonst/HashVerifier/internal/domain/result"
 	"github.com/ostapkonst/HashVerifier/internal/domain/walk"
@@ -22,7 +23,7 @@ type GenerateConfig struct {
 	InputDir            fs.CleanPath
 	OutputFile          fs.CleanPath
 	Algorithm           algorithm.Algorithm
-	DirPrefix           string
+	DirPrefix           checksum.Path
 	FollowSymbolicLinks bool
 	SortPaths           bool
 	SkipHidden          bool
@@ -174,7 +175,7 @@ func GenerateChecksums(ctx context.Context, cfg GenerateConfig) (GenerateResultS
 
 	for res := range generator.Results() {
 		if res.Status != result.GenSkipped {
-			line := walk.FormatLine(res.RelPath.String(), res.Hash, cfg.Algorithm)
+			line := walk.FormatLine(res.RelPath, res.Hash, cfg.Algorithm)
 
 			if _, err = bw.WriteString(line + eol.PlatformEOL); err != nil {
 				hasError = fmt.Errorf("failed to write line: %w", err)

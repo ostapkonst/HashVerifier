@@ -12,6 +12,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
+	"github.com/ostapkonst/HashVerifier/internal/domain/checksum"
 	"github.com/ostapkonst/HashVerifier/internal/domain/exclude"
 	"github.com/ostapkonst/HashVerifier/internal/domain/hashfn"
 	"github.com/ostapkonst/HashVerifier/internal/domain/hidden"
@@ -48,7 +49,7 @@ type Generator struct {
 	root                    fs.CleanPath
 	outputFile              fs.CleanPath
 	algo                    algorithm.Algorithm
-	dirPrefix               string
+	dirPrefix               checksum.Path
 	followSymbolicLinks     bool
 	sortPaths               bool
 	skipHidden              bool
@@ -70,7 +71,7 @@ func NewGeneratorWithExclusions(
 	root fs.CleanPath,
 	outputFile fs.CleanPath,
 	algo algorithm.Algorithm,
-	dirPrefix string,
+	dirPrefix checksum.Path,
 	followSymbolicLinks bool,
 	sortPaths bool,
 	skipHidden bool,
@@ -244,7 +245,7 @@ func (g *Generator) run() {
 			return
 		}
 
-		finalPath := fs.CleanPathFromTrusted(filepath.Join(g.dirPrefix, relPath))
+		finalPath := checksum.FromTrusted(filepath.Join(g.dirPrefix.String(), relPath))
 
 		if hiddenChecker.IsHidden(relPath) {
 			if !g.emitSkipped(file, finalPath, hidden.ErrHidden) {
@@ -264,7 +265,7 @@ func (g *Generator) run() {
 			continue
 		}
 
-		if perr := hashfn.ValidatePathForFormat(finalPath.String(), g.algo); perr != nil {
+		if perr := hashfn.ValidatePathForFormat(finalPath, g.algo); perr != nil {
 			if !g.emitSkipped(file, finalPath, perr) {
 				g.err <- fmt.Errorf("generating %s: %w", g.root.String(), g.ctx.Err())
 				return
@@ -312,7 +313,7 @@ func (g *Generator) run() {
 
 // emitSkipped sends a GenSkipped result for a file that is not hashed (hidden, excluded, or
 // unrepresentable). Returns false when ctx was canceled while sending, so the caller can stop.
-func (g *Generator) emitSkipped(file, finalPath fs.CleanPath, cause error) bool {
+func (g *Generator) emitSkipped(file fs.CleanPath, finalPath checksum.Path, cause error) bool {
 	select {
 	case g.resultCh <- result.GenerateResult{
 		FullPath:  file,

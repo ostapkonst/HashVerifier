@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
+	"github.com/ostapkonst/HashVerifier/internal/domain/checksum"
 	"github.com/ostapkonst/HashVerifier/internal/domain/result"
 	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
@@ -87,17 +88,17 @@ func (c *HashCalculator) Progress() float64 {
 // the parser and is therefore allowed. The check must run on the exact relative path that lands in
 // the checksum line — the walk path would otherwise prepend an absolute root and shift the
 // characters the guard looks for.
-func ValidatePathForFormat(path string, algoType algorithm.Algorithm) error {
+func ValidatePathForFormat(path checksum.Path, algoType algorithm.Algorithm) error {
 	switch {
-	case os.PathSeparator == '/' && strings.Contains(path, "\\"):
+	case os.PathSeparator == '/' && strings.Contains(path.String(), "\\"):
 		return ErrPathContainsInvalidSeparator
-	case strings.Contains(path, "\n"):
+	case strings.Contains(path.String(), "\n"):
 		return ErrPathContainsNewline
-	case strings.Contains(path, "\r"):
+	case strings.Contains(path.String(), "\r"):
 		return ErrPathContainsCarriageReturn
-	case algoType == algorithm.CRC32 && strings.HasPrefix(path, ";"):
+	case algoType == algorithm.CRC32 && strings.HasPrefix(path.String(), ";"):
 		return ErrCRC32PathStartsWithSemicolon
-	case algoType == algorithm.CRC32 && strings.TrimRight(path, " \t\f") != path:
+	case algoType == algorithm.CRC32 && strings.TrimRight(path.String(), " \t\f") != path.String():
 		return ErrCRC32PathEndsWithWhitespace
 	}
 

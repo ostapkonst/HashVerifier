@@ -194,7 +194,7 @@ func (v *Verifier) run() {
 		var path fs.CleanPath
 
 		if filepath.IsAbs(line.RelPath.String()) {
-			path = line.RelPath
+			path = fs.CleanPathFromTrusted(line.RelPath.String())
 		} else {
 			path = fs.CleanPathFromTrusted(filepath.Join(baseDir, line.RelPath.String()))
 		}

@@ -96,7 +96,7 @@ HashVerifier/
 │   ├── go.sum            # Go module checksums
 │   └── internal/         # All application Go code
 │       ├── appmeta/      # Identity (Name/Version/Link) + checksum-file header/footer formatters
-│       ├── domain/       # Algorithm metadata, format rules, scan policy, and path/stream helpers (algorithm, embedded, exclude, hashfn, hidden, parser, result, scan, walk)
+│       ├── domain/       # Algorithm metadata, format rules, scan policy, and path/stream helpers (algorithm, checksum, embedded, exclude, hashfn, hidden, parser, result, scan, walk)
 │       ├── service/      # Use-case orchestration (generate, verify, hash, discover)
 │       ├── adapter/      # User-facing interfaces (Cobra CLI, GTK3 GUI)
 │       │   ├── cli/      # One package per subcommand (generate, verify, hash, discover, config) plus base/ for shared helpers
@@ -126,7 +126,7 @@ The tree above is the canonical map of `src/internal/` and **must stay in sync w
 
 The codebase follows a layered architecture:
 
-- **`domain/`** — Algorithms, format rules, and local file/stream helpers. No framework, adapter, or settings dependencies; the only platform dependency is `platform/fs`, which itself depends on no other layer.
+- **`domain/`** — Algorithms, checksum-file paths, format rules, and local file/stream helpers. No framework, adapter, or settings dependencies; the only platform dependency is `platform/fs`, which itself depends on no other layer.
 - **`service/`** — Use-case orchestration. Wires domain types into workflows (generate / verify / hash / discover).
 - **`driver/`** — Concrete I/O implementations (YAML persistence lives here).
 - **`platform/`** — OS and runtime infrastructure (crash, editor, env, eol, errs, flatpak, fs, opendocs, reveal, shutdown).

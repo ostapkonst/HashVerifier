@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/ostapkonst/HashVerifier/internal/adapter/cli/base"
+	"github.com/ostapkonst/HashVerifier/internal/domain/checksum"
 	"github.com/ostapkonst/HashVerifier/internal/domain/exclude"
 	"github.com/ostapkonst/HashVerifier/internal/domain/result"
 	"github.com/ostapkonst/HashVerifier/internal/domain/walk"
@@ -61,7 +62,8 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
-	dirPrefix := ""
+	var dirPrefix checksum.Path
+
 	if !flatPaths {
 		dirPrefix, err = walk.GetPrefixForFilesInChecksum(inputDir, outputFile)
 		if err != nil {
@@ -131,7 +133,7 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 		Str("input_dir", inputDir.String()).
 		Str("output_file", outputFile.String()).
 		Str("algorithm", algorithm.String()).
-		Str("dir_prefix", cfg.DirPrefix).
+		Str("dir_prefix", cfg.DirPrefix.String()).
 		Bool("follow_symbolic_links", cfg.FollowSymbolicLinks).
 		Bool("sort_paths", cfg.SortPaths).
 		Bool("skip_hidden", cfg.SkipHidden).

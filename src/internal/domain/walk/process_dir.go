@@ -11,6 +11,7 @@ import (
 	"github.com/karrick/godirwalk"
 
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
+	"github.com/ostapkonst/HashVerifier/internal/domain/checksum"
 	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
@@ -160,35 +161,35 @@ func symlinkCallback(path string, followSymbolicLinks bool, result *WalkResult) 
 // GetPrefixForFilesInChecksum returns the path prefix to prepend to entries: the source
 // directory's name when the checksum file sits in the source directory's parent directory
 // (a sibling of it), and the source directory's absolute path in every other case.
-func GetPrefixForFilesInChecksum(folder, file fs.CleanPath) (string, error) {
+func GetPrefixForFilesInChecksum(folder, file fs.CleanPath) (checksum.Path, error) {
 	absFolder, err := filepath.Abs(folder.String())
 	if err != nil {
-		return "", fmt.Errorf("failed to get absolute path for folder: %w", err)
+		return checksum.Path{}, fmt.Errorf("failed to get absolute path for folder: %w", err)
 	}
 
 	absFile, err := filepath.Abs(file.String())
 	if err != nil {
-		return "", fmt.Errorf("failed to get absolute path for file: %w", err)
+		return checksum.Path{}, fmt.Errorf("failed to get absolute path for file: %w", err)
 	}
 
 	same, err := fs.SameFile(fs.CleanPathFromTrusted(filepath.Dir(absFolder)), fs.CleanPathFromTrusted(filepath.Dir(absFile)))
 	if err != nil {
-		return "", fmt.Errorf("failed to compare parent directories: %w", err)
+		return checksum.Path{}, fmt.Errorf("failed to compare parent directories: %w", err)
 	}
 
 	if same {
-		return filepath.Base(absFolder), nil
+		return checksum.FromTrusted(filepath.Base(absFolder)), nil
 	}
 
-	return absFolder, nil
+	return checksum.FromTrusted(absFolder), nil
 }
 
 // FormatLine renders one checksum-file line: path-first for CRC32/SFV, hash-first (`*path`) for *SUMS.
-func FormatLine(relPath, hashStr string, algoType algorithm.Algorithm) string {
+func FormatLine(relPath checksum.Path, hashStr string, algoType algorithm.Algorithm) string {
 	switch algoType {
 	case algorithm.CRC32:
-		return fmt.Sprintf("%s %s", relPath, hashStr)
+		return fmt.Sprintf("%s %s", relPath.String(), hashStr)
 	default:
-		return fmt.Sprintf("%s *%s", hashStr, relPath)
+		return fmt.Sprintf("%s *%s", hashStr, relPath.String())
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/ostapkonst/HashVerifier/internal/adapter/gui/widgets"
 	"github.com/ostapkonst/HashVerifier/internal/appmeta"
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
+	"github.com/ostapkonst/HashVerifier/internal/domain/checksum"
 	"github.com/ostapkonst/HashVerifier/internal/domain/embedded"
 	"github.com/ostapkonst/HashVerifier/internal/domain/hashfn"
 	"github.com/ostapkonst/HashVerifier/internal/domain/walk"
@@ -349,13 +350,13 @@ func (t *HashTab) exportSelectedHash() {
 		}
 	}
 
-	relPath := filepath.Base(sourcePath.String())
+	relPath := checksum.FromTrusted(filepath.Base(sourcePath.String()))
 
 	// The hash of any file is computable; only writing it into a checksum line a parser
 	// cannot recover (SFV ';' comment / eaten trailing space) is refused, here at export time.
 	if perr := hashfn.ValidatePathForFormat(relPath, algoType); perr != nil {
 		widgets.ShowError(t.Window, "Export Hash",
-			fmt.Sprintf("Cannot export %s as checksum line:\n%s", relPath, perr))
+			fmt.Sprintf("Cannot export %s as checksum line:\n%s", relPath.String(), perr))
 
 		return
 	}

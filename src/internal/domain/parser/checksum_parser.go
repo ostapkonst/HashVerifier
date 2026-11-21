@@ -16,6 +16,7 @@ import (
 	"github.com/dimchansky/utfbom"
 
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
+	"github.com/ostapkonst/HashVerifier/internal/domain/checksum"
 	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
@@ -29,7 +30,7 @@ var (
 
 // CheckSumLine is one parsed entry: a rel-path paired with its hex digest.
 type CheckSumLine struct {
-	RelPath fs.CleanPath
+	RelPath checksum.Path
 	Hash    string
 }
 
@@ -109,43 +110,45 @@ func ParseCheckSum(ctx context.Context, filename fs.CleanPath, algoType algorith
 	return lines, nil
 }
 
-func parseLine(line string, algoType algorithm.Algorithm) (relPath fs.CleanPath, expectedHash string, err error) {
+func parseLine(line string, algoType algorithm.Algorithm) (checksum.Path, string, error) {
 	format := algorithm.FormatFromAlgorithm(algoType)
+
+	var rawPath, expectedHash string
 
 	switch format {
 	case algorithm.FormatHashFirst:
 		matches := hashFirstRe.FindStringSubmatch(line)
 		if len(matches) != 3 {
-			return fs.CleanPath{}, "", fmt.Errorf("invalid hash-first line: %q", line)
+			return checksum.Path{}, "", fmt.Errorf("invalid hash-first line: %q", line)
 		}
 
 		expectedHash = matches[1]
-		relPath = fs.CleanPathFromTrusted(matches[2])
+		rawPath = matches[2]
 	case algorithm.FormatPathFirst:
 		matches := sfvRe.FindStringSubmatch(line)
 		if len(matches) != 3 {
-			return fs.CleanPath{}, "", fmt.Errorf("invalid SFV line: %q", line)
+			return checksum.Path{}, "", fmt.Errorf("invalid SFV line: %q", line)
 		}
 
-		relPath = fs.CleanPathFromTrusted(matches[1])
+		rawPath = matches[1]
 		expectedHash = matches[2]
 	default:
-		return fs.CleanPath{}, "", ErrUnknownFormat
+		return checksum.Path{}, "", ErrUnknownFormat
 	}
 
 	if !algorithm.IsValidHashLength(expectedHash, algoType) {
-		return fs.CleanPath{}, "", fmt.Errorf("invalid hash length %d for %s", len(expectedHash), algoType.String())
+		return checksum.Path{}, "", fmt.Errorf("invalid hash length %d for %s", len(expectedHash), algoType.String())
 	}
 
-	return fixPathSeparator(relPath.String()), expectedHash, nil
+	return fixPathSeparator(rawPath), expectedHash, nil
 }
 
-func fixPathSeparator(p string) fs.CleanPath {
+func fixPathSeparator(p string) checksum.Path {
 	if p == "" {
-		return fs.CleanPath{}
+		return checksum.Path{}
 	}
 
 	p = strings.ReplaceAll(p, `\`, "/")
 
-	return fs.CleanPathFromTrusted(filepath.Clean(p))
+	return checksum.FromTrusted(filepath.Clean(p))
 }

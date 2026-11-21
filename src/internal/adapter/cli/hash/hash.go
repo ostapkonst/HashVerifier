@@ -15,6 +15,7 @@ import (
 	"github.com/ostapkonst/HashVerifier/internal/adapter/cli/base"
 	"github.com/ostapkonst/HashVerifier/internal/appmeta"
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
+	"github.com/ostapkonst/HashVerifier/internal/domain/checksum"
 	"github.com/ostapkonst/HashVerifier/internal/domain/hashfn"
 	"github.com/ostapkonst/HashVerifier/internal/domain/walk"
 	"github.com/ostapkonst/HashVerifier/internal/platform/errs"
@@ -120,12 +121,12 @@ func writeChecksumLine(result servicehash.HashResult, sourcePath, outputPath fs.
 		return fmt.Errorf("algorithm %s not calculated; add it to --algorithms", algo.String())
 	}
 
-	relPath := filepath.Base(sourcePath.String())
+	relPath := checksum.FromTrusted(filepath.Base(sourcePath.String()))
 
 	// The hash of any file is computable; only writing it into a checksum line that a parser
 	// cannot recover (SFV ';' comment / eaten trailing space) is refused, here at export time.
 	if perr := hashfn.ValidatePathForFormat(relPath, algo); perr != nil {
-		return fmt.Errorf("cannot export %s as checksum line: %w", relPath, perr)
+		return fmt.Errorf("cannot export %s as checksum line: %w", relPath.String(), perr)
 	}
 
 	// The output must not be the file being hashed (or a hard-link/symlink alias): writing the
