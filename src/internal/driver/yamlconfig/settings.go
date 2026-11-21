@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rs/zerolog/log"
@@ -151,6 +152,9 @@ type SettingsBase struct {
 	loadWarnings []ValidationWarning
 	noPersist    bool
 	writeMu      sync.Mutex
+	// saveStopped marks that Close has run: the save worker is stopping/stopped, so an
+	// AsyncSave cannot rely on its enqueue being consumed and writes its snapshot itself.
+	saveStopped atomic.Bool
 }
 
 // Settings embeds *SettingsBase and adds async capability.
@@ -485,8 +489,8 @@ func (s *SettingsBase) Close() {}
 // AsyncSave snapshots the current state and enqueues it for the background worker. Multiple
 // calls within a saveCoalesceWindow coalesce into one disk write; later snapshots always
 // win because the worker drains the channel before picking up the latest payload. The call
-// returns immediately so HDD latency is hidden behind the GTK main loop. Safe to call on
-// any Settings with initialized channels; no-op when noPersist is true.
+// returns immediately so HDD latency is hidden behind the GTK main loop. No-op when
+// noPersist is true.
 func (s *Settings) AsyncSave() error {
 	if s.noPersist {
 		return nil
@@ -511,6 +515,14 @@ func (s *Settings) AsyncSave() error {
 		}
 
 		s.saveReq <- snap
+	}
+
+	// Close may have run while this save was in flight: the queued snapshot would then
+	// never be consumed, so rewrite it synchronously. When the worker's own exit drain
+	// already consumed it, the duplicate write is harmless — both carry the same payload
+	// and serialize through writeMu.
+	if s.saveStopped.Load() {
+		s.write(snap)
 	}
 
 	return nil
@@ -566,12 +578,15 @@ func (s *Settings) saveLoop() {
 	}
 }
 
-// Close signals the save worker to drain pending snapshots and exit, then blocks until it
-// has done so. Safe to call multiple times; subsequent calls are no-ops. Must be invoked
-// from the GUI shutdown path before gtk_main quits to guarantee the last user-driven change
-// is persisted.
+// Close marks async saves as stopped and signals the save worker to drain pending snapshots
+// and exit, then blocks until it has done so. Safe to call multiple times; subsequent calls
+// are no-ops. Must be invoked from the GUI shutdown path before gtk_main quits to guarantee
+// the last user-driven change is persisted: late AsyncSave calls see saveStopped and rewrite
+// their snapshot synchronously.
 func (s *Settings) Close() {
 	s.closeOnce.Do(func() {
+		s.saveStopped.Store(true)
+
 		close(s.stopCh)
 		<-s.saveDone
 	})
