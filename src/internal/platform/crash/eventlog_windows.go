@@ -70,8 +70,8 @@ func (s *eventLogSink) Send(ev Event) error {
 }
 
 // truncateUTF8 cuts s without splitting a UTF-8 sequence; a cut inside a rune would
-// otherwise reach the Event Log as U+FFFD. The result may exceed max by up to 3 bytes —
-// the length of the longest UTF-8 rune — which the Event Log limit leaves room for.
+// otherwise reach the Event Log as U+FFFD. The result may exceed max by up to 3 bytes
+// when the leading rune is longer than max, which the Event Log limit leaves room for.
 func truncateUTF8(s string, max int) string {
 	if len(s) <= max {
 		return s

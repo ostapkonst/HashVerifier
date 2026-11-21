@@ -11,8 +11,8 @@ import (
 )
 
 // VerifyStreamingResult is one streaming item: a per-file result, a progress tick, or a terminal error.
-// IsProgressUpdate marks the stats-only snapshots; the terminal error item carries the flag too,
-// so Err is what tells the two apart.
+// IsProgressUpdate marks the stats-only snapshots, including the final success tick. Err is non-nil
+// only on the terminal failure item; completion itself is signaled by the channel closing.
 type VerifyStreamingResult struct {
 	Result           result.VerifyResult
 	Stats            result.VerifierStats

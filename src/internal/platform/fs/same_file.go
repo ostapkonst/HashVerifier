@@ -8,10 +8,10 @@ import (
 	"strings"
 )
 
-// CaseFold returns s lowercased on case-insensitive filesystems (Windows, macOS) and
-// unchanged on case-sensitive ones (Linux). It mirrors actual filesystem behavior — not an
-// arbitrary transformation — and is the right helper when comparing user-supplied paths or
-// names against entries that the OS would treat as the same identity.
+// CaseFold applies the host OS case convention: it lowercases s on Windows and macOS and
+// returns s unchanged on Linux. This is an OS-level rule implemented with strings.ToLower,
+// not a probe of the mounted filesystem: per-volume case sensitivity and Unicode
+// normalization are not detected. os.SameFile remains the identity check when both paths exist.
 func CaseFold(s string) string {
 	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
 		return strings.ToLower(s)
@@ -20,8 +20,8 @@ func CaseFold(s string) string {
 	return s
 }
 
-// CaseEqualFold reports whether a and b are equal under the host filesystem's case
-// sensitivity — case-insensitive on Windows/macOS, case-sensitive on Linux.
+// CaseEqualFold reports whether a and b are equal under the same host OS convention as
+// CaseFold: case-insensitive on Windows and macOS, case-sensitive on Linux.
 func CaseEqualFold(a, b string) bool {
 	return CaseFold(a) == CaseFold(b)
 }
@@ -29,8 +29,8 @@ func CaseEqualFold(a, b string) bool {
 // SameFile reports whether a and b refer to the same on-disk entity. When both paths can
 // be stat'd, identity is decided by os.SameFile (device + inode), which also catches hard
 // links and symlink aliases. Otherwise (e.g. an output file that does not exist yet) it
-// falls back to canonical paths: Abs → EvalSymlinks → CaseEqualFold, so Windows and macOS,
-// whose filesystems are case-insensitive by default, treat Foo and foo as the same file.
+// falls back to canonical paths: Abs → EvalSymlinks → CaseEqualFold, so under the Windows
+// and macOS OS convention Foo and foo are treated as the same path.
 // An Abs failure is reported; an EvalSymlinks failure silently falls back to the Abs form,
 // keeping the fallback comparison useful on broken or permission-restricted paths.
 func SameFile(a, b string) (bool, error) {
@@ -54,19 +54,18 @@ func SameFile(a, b string) (bool, error) {
 	return CaseEqualFold(ra, rb), nil
 }
 
-// PathKey returns the canonical key of path: filepath.Clean applied, then case-folded on
-// case-insensitive filesystems (Windows, macOS), mirroring actual filesystem behavior. Two
-// paths that differ only in case are the same file there, so they must share a key; on
-// case-sensitive filesystems (Linux) the case is kept and the paths stay distinct.
+// PathKey returns the canonical key of path: filepath.Clean, then CaseFold under the host OS
+// convention (folded on Windows and macOS, literal on Linux). It is a cheap path key, not a
+// filesystem identity check; per-volume case sensitivity is not detected. Use SameFile when
+// on-disk identity matters.
 func PathKey(path string) string {
 	return CaseFold(filepath.Clean(path))
 }
 
 // PathIndex tracks the canonical paths already processed and assigns each of them a stable
 // index in first-seen order. Paths are canonicalized with PathKey (OS-aware resolution of
-// "./", "..", and redundant slashes, plus case folding on case-insensitive filesystems),
-// mirroring actual filesystem behavior.
-// Symlink aliases are NOT detected — see SameFile for that, at the cost of a stat per comparison.
+// "./", "..", and redundant slashes, plus the host OS case convention); per-volume case
+// sensitivity and symlink aliases are not detected — see SameFile for identity.
 type PathIndex map[string]int
 
 // Index returns the index assigned to path, allocating the next one when the path is seen

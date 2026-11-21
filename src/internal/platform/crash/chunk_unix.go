@@ -13,8 +13,8 @@ const reportChunkSize = 900
 
 // chunkUTF8 splits s into pieces of at most max bytes, preferring line boundaries so
 // every log entry reads as whole stack frames; it never breaks UTF-8 sequences. A
-// piece may exceed max by up to 3 bytes — the length of the longest UTF-8 rune — when
-// the leading rune is longer than max. A non-positive max disables splitting.
+// piece may exceed max by up to 3 bytes when the leading rune is longer than max.
+// A non-positive max disables splitting.
 func chunkUTF8(s string, max int) []string {
 	if max <= 0 {
 		return []string{s}

@@ -1,11 +1,12 @@
 // Package exclude evaluates user-supplied path rules against files discovered during generate.
 // A Rule is built once via ParseRule and stored after filepath.Clean (OS-aware "./" and ".."
 // resolution; no separator conversion). All consumers — CLI, GUI dialog, generator — share
-// that single normalization so every platform observes identical matching semantics. A rule matches
-// a top-level tree entry by name (the entry itself, and its contents if it's a directory).
+// that single normalization so every consumer observes identical matching semantics on a
+// given platform. A rule matches a top-level tree entry by name (the entry itself, and its
+// contents if it's a directory).
 // Component-aware matching means "build" excludes "build/x" but not "build-tools/x". Case
-// handling follows the host platform's default filesystem: rules and walked paths are
-// case-folded on Windows and macOS (case-insensitive filesystems), kept literal on Linux.
+// handling follows the host OS convention: rules and walked paths are case-folded on Windows
+// and macOS, kept literal on Linux. This is not a per-volume filesystem check.
 // Path separator used in component-aware prefix matching is the platform's native one
 // (filepath.Clean("/") returns "/" on Linux/macOS and "\" on Windows), so rule and walked
 // path compare correctly without any separator conversion on either side.
@@ -37,8 +38,8 @@ type Rule struct {
 // ParseRule builds a Rule from raw. Only filepath.Clean is applied — no separator
 // conversion (no \→/, no ToSlash): user input is taken as-is after OS-aware "./" and ".."
 // resolution. Absolute paths are rejected on every platform. Case handling is delegated to
-// MatchesCanonical via fs.CaseFold, so rules and walked paths are compared case-insensitively
-// only on Windows and macOS.
+// MatchesCanonical via fs.CaseFold, applying the same host OS convention (folded on
+// Windows/macOS, literal on Linux).
 func ParseRule(raw string) (Rule, error) {
 	p := filepath.Clean(raw)
 
@@ -90,7 +91,7 @@ func (r Rule) MatchesCanonical(clean string) bool {
 
 // Matcher evaluates canonical Rules against rel paths discovered during a walk; a nil receiver is safe.
 type Matcher struct {
-	rules []Rule // canonical rules in construction order; case-folding is applied to the query path per GOOS at match time
+	rules []Rule // canonical rules; the query path is folded per the host OS convention at match time
 }
 
 // NewMatcher builds a Matcher from canonical Rules.
