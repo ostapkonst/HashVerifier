@@ -439,59 +439,20 @@ func NewDiscoverSourcesDialog(parent *gtk.Window, title string, current Discover
 	return d
 }
 
-// setupNameFormatValidation colors the format entry green for a valid layout and red otherwise.
+// setupNameFormatValidation tracks layout validity; the Preview shows the error and OK stays disabled.
 func (d *DiscoverSourcesDialog) setupNameFormatValidation() {
-	provider, err := gtk.CssProviderNew()
-	if err != nil {
-		MustWidget("CssProvider", "DiscoverSourcesDialog.setupNameFormatValidation", err)
-	}
-
-	css := `
-		.name-format-valid {
-			background-color: green;
-		}
-		.name-format-invalid {
-			background-color: firebrick1;
-		}
-	`
-	if err := provider.LoadFromData(css); err != nil {
-		MustWidget("CssProvider.LoadFromData", "DiscoverSourcesDialog.setupNameFormatValidation", err)
-	}
-
-	styleContext, err := d.entryNameFormat.GetStyleContext()
-	if err != nil {
-		MustWidget("StyleContext", "DiscoverSourcesDialog.setupNameFormatValidation", err)
-	}
-
-	styleContext.AddProvider(provider, gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 	d.entryNameFormat.Connect("changed", d.updateNameFormatValidity)
 	d.updateNameFormatValidity()
 }
 
-// updateNameFormatValidity swaps the entry's validity class after each edit.
+// updateNameFormatValidity recomputes validity and the action-button state after each edit.
 func (d *DiscoverSourcesDialog) updateNameFormatValidity() {
 	format, err := d.entryNameFormat.GetText()
 	if err != nil {
 		MustWidget("Entry", "DiscoverSourcesDialog.updateNameFormatValidity:GetText", err)
 	}
 
-	styleContext, err := d.entryNameFormat.GetStyleContext()
-	if err != nil {
-		MustWidget("StyleContext", "DiscoverSourcesDialog.updateNameFormatValidity", err)
-	}
-
-	styleContext.RemoveClass("name-format-valid")
-	styleContext.RemoveClass("name-format-invalid")
-
 	d.nameFormatValid = embedded.ValidateNameFormat(format) == nil
-
-	if d.nameFormatValid {
-		styleContext.AddClass("name-format-valid")
-	} else {
-		styleContext.AddClass("name-format-invalid")
-	}
-
-	d.entryNameFormat.QueueDraw()
 	d.refreshOK()
 }
 
