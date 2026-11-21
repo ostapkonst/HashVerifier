@@ -47,8 +47,8 @@ func IsRootPath(path fs.CleanPath) bool {
 
 // isDirPath reports whether path is a directory, following symlinks so a symlink-to-dir is
 // rendered as a directory; an unreadable or missing path counts as a file.
-func isDirPath(path string) bool {
-	info, err := os.Stat(path)
+func isDirPath(path fs.CleanPath) bool {
+	info, err := os.Stat(path.String())
 
 	return err == nil && info.IsDir()
 }

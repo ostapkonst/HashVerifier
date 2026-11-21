@@ -3,7 +3,6 @@ package widgets
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 
@@ -426,7 +425,7 @@ func NewDiscoverSourcesDialog(parent *gtk.Window, title string, current Discover
 	d.okButton = button
 
 	for _, src := range current.Sources {
-		d.appendRow(src.Path.String(), src.IsDir)
+		d.appendRow(src.Path, src.IsDir)
 	}
 
 	d.dropTarget = NewDropTarget(dialog, d.onPathsDropped)
@@ -530,13 +529,8 @@ func (d *DiscoverSourcesDialog) setupColumns(treeView *gtk.TreeView) {
 	treeView.AppendColumn(colName)
 }
 
-func (d *DiscoverSourcesDialog) appendRow(path string, isDir bool) {
-	cleanPath, err := fs.NewCleanPath(path)
-	if err != nil {
-		return
-	}
-
-	if d.hasPath(cleanPath) {
+func (d *DiscoverSourcesDialog) appendRow(path fs.CleanPath, isDir bool) {
+	if path.IsZero() || d.hasPath(path) {
 		return
 	}
 
@@ -551,7 +545,7 @@ func (d *DiscoverSourcesDialog) appendRow(path string, isDir bool) {
 		MustWidget("ListStore", "DiscoverSourcesDialog.appendRow:icon", err)
 	}
 
-	if err := d.store.SetValue(iter, discoverColPath, cleanPath.String()); err != nil {
+	if err := d.store.SetValue(iter, discoverColPath, path.String()); err != nil {
 		MustWidget("ListStore", "DiscoverSourcesDialog.appendRow:path", err)
 	}
 
@@ -581,7 +575,12 @@ func (d *DiscoverSourcesDialog) onAddFiles() {
 	}
 
 	for _, file := range files {
-		d.appendRow(file, isDirPath(file))
+		path := fs.NewOptionalCleanPath(file)
+		if path.IsZero() {
+			continue
+		}
+
+		d.appendRow(path, isDirPath(path))
 	}
 }
 
@@ -591,13 +590,21 @@ func (d *DiscoverSourcesDialog) onAddFolder() {
 		return
 	}
 
-	d.appendRow(folder, isDirPath(folder))
+	path := fs.NewOptionalCleanPath(folder)
+	if path.IsZero() {
+		return
+	}
+
+	d.appendRow(path, isDirPath(path))
 }
 
 // onPathsDropped adds every dropped file or directory to the sources table; appendRow dedupes.
 func (d *DiscoverSourcesDialog) onPathsDropped(paths []string) {
-	for _, path := range paths {
-		path = filepath.Clean(path)
+	for _, rawPath := range paths {
+		path := fs.NewOptionalCleanPath(rawPath)
+		if path.IsZero() {
+			continue
+		}
 
 		d.appendRow(path, isDirPath(path))
 	}
@@ -717,7 +724,8 @@ func (d *DiscoverSourcesDialog) collectSources() []DiscoverSource {
 			MustWidget("ListStore", "DiscoverSourcesDialog.collectSources:path", fmt.Errorf("invalid string at column %d", discoverColPath))
 		}
 
-		sources = append(sources, DiscoverSource{Path: fs.CleanPathFromTrusted(path), IsDir: isDirPath(path)})
+		cleanPath := fs.CleanPathFromTrusted(path)
+		sources = append(sources, DiscoverSource{Path: cleanPath, IsDir: isDirPath(cleanPath)})
 
 		ok = d.store.IterNext(iter)
 	}

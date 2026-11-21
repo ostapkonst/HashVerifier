@@ -229,7 +229,7 @@ func (d *ExcludeDialog) buildList(existing []exclude.Rule) error {
 		return fmt.Errorf("read source directory %s: %w", d.inputDir.String(), err)
 	}
 
-	sortDirEntriesByDirFirst(d.inputDir.String(), entries)
+	sortDirEntriesByDirFirst(d.inputDir, entries)
 
 	var hiddenChecker *fs.HiddenChecker
 	if d.skipHidden {
@@ -254,7 +254,7 @@ func (d *ExcludeDialog) buildList(existing []exclude.Rule) error {
 			}
 		}
 
-		isDir := entryIsDir(d.inputDir.String(), entry)
+		isDir := entryIsDir(d.inputDir, entry)
 
 		// The Rule is just the entry's name — the matcher treats "build" the same as "build/"
 		// because one path component cannot be both a file and a directory on any supported FS.
@@ -302,7 +302,7 @@ func (d *ExcludeDialog) buildList(existing []exclude.Rule) error {
 
 // entryIsDir reports whether entry is a directory, following symlinks so a symlink-to-dir
 // is rendered (and excluded) as a directory, matching walker semantics with follow-symbolic-links=true.
-func entryIsDir(inputDir string, entry os.DirEntry) bool {
+func entryIsDir(inputDir fs.CleanPath, entry os.DirEntry) bool {
 	if entry.IsDir() {
 		return true
 	}
@@ -311,7 +311,7 @@ func entryIsDir(inputDir string, entry os.DirEntry) bool {
 		return false
 	}
 
-	return isDirPath(filepath.Join(inputDir, entry.Name()))
+	return isDirPath(fs.CleanPathFromTrusted(filepath.Join(inputDir.String(), entry.Name())))
 }
 
 func (d *ExcludeDialog) onToggle(iter *gtk.TreeIter) {
@@ -520,7 +520,7 @@ func boolFromValue(val *glib.Value) (bool, error) {
 	return b, nil
 }
 
-func sortDirEntriesByDirFirst(inputDir string, entries []os.DirEntry) {
+func sortDirEntriesByDirFirst(inputDir fs.CleanPath, entries []os.DirEntry) {
 	sort.SliceStable(entries, func(i, j int) bool {
 		iDir := entryIsDir(inputDir, entries[i])
 		jDir := entryIsDir(inputDir, entries[j])
