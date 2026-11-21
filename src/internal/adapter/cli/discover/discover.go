@@ -172,10 +172,11 @@ func NewCmd() *cobra.Command {
 			mismatched ones, or remove checksums. The default action is report_only, which
 			never renames files. Both flags take the exact value listed in their help.
 
-			Use --name-format to change the checksum-in-name layout. The default
-			"%FILENAME [%HASH]%DOTEXT" inserts a bracketed CRC-32 before the final
-			extension; %FILENAME is the stem, %HASH the checksum, and %DOTEXT the
-			extension with its leading dot. %DOTEXT must be the last element.
+			Use --name-format to change the checksum-in-name layout. The built-in
+			default "%FILENAME [%HASH]%DOTEXT" inserts a bracketed CRC-32 before the
+			final extension; %FILENAME is the stem, %HASH the checksum, and %DOTEXT
+			the extension with its leading dot. %DOTEXT must be the last element.
+			Without the flag, the value comes from discover.sources_dialog.name_format.
 
 			Symbolic links are followed by default; pass --follow-symbolic-links=false to ignore
 			them. Pass --skip-hidden to report hidden files and directories as "Skipped" instead

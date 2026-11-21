@@ -30,7 +30,7 @@ The window has four tabs:
 
 - **Generate** — pick an input directory and output checksum file; the options cover the same ground as the `generate` CLI flags (follow symlinks, sort paths, flat paths, skip hidden, algorithm, exclude), though algorithm selection and exclude granularity differ (see the notes below); an overwrite always asks for confirmation.
 - **Verify** — pick a checksum file and verify the files it references.
-- **Hash** — hash a single file with one or more algorithms, with optional export. Every supported algorithm is listed in the table; the checked ones come from the `hash.algorithms` setting. A file whose name carries an embedded checksum under the configured `discover.sources_dialog.name_format` (default: `movie [1a2b3c4d].mkv`) has the CRC-32 row checked automatically and the checksum from its name placed into the search field when the file is picked with *Browse*, dropped onto the window, or opened from the launcher — the choice is saved, so it stays checked afterwards. The search field turns green when a computed hash matches it and red when hashes were computed but none of them matches; a file without an embedded checksum leaves the field unchanged. If the configured format is invalid, the lookup is skipped and a warning is logged.
+- **Hash** — hash a single file with one or more algorithms, with optional export. Every supported algorithm is listed in the table; the checked ones come from the `hash.algorithms` setting. A file whose name carries an embedded checksum under the configured `discover.sources_dialog.name_format` (default: `movie [1a2b3c4d].mkv`) has the CRC-32 row checked automatically and the checksum from its name placed into the search field when the file is picked with *Browse*, dropped onto the window, or opened from the launcher — the choice is saved, so it stays checked afterwards. The search field turns green when a computed hash matches it and red when hashes were computed but none of them matches; a file without an embedded checksum leaves the field unchanged. An invalid persisted format is reset to the built-in default when settings load; if an invalid value nevertheless reaches the Hash tab in memory, the lookup is skipped and a warning is logged.
 - **Discover** — scan files and directories for CRC-32 checksums embedded in names, then report, add, fix, or remove them.
 
 The active tab, window geometry, and column layout are saved automatically. Tab order is read from `window.tab_order` in `settings.yaml`.
@@ -47,7 +47,7 @@ The active tab, window geometry, and column layout are saved automatically. Tab 
 >
 > - **Drag and drop** — a dropped directory opens in Generate, a file whose name resolves to an algorithm opens in Verify, anything else opens in Hash; only the first path of a multi-file drop is used. The Discover sources dialog also accepts dropped files and folders.
 > - **Context menu** — right-click a row in Generate, Verify, or Discover to *Show in Explorer* or to copy its full path, directory, file name, or any single column. The Hash tab's menu offers *Export hash* plus per-column copies instead.
-> - **Discover sources dialog** — add files or folders, remove the selected sources, and choose *Follow symlinks*, *Skip hidden*, *Files to scan*, and *Checksum actions*; the confirm button shows how many sources are selected, and confirming with none clears the results.
+> - **Discover sources dialog** — add files or folders, remove the selected sources, choose *Follow symlinks*, *Skip hidden*, *Files to scan*, and *Checksum actions*, and edit the *Name format* field (the reset icon restores the built-in default); the *Preview* block shows the formatted sample or a red validation error. The confirm button shows how many sources are selected, is disabled while the format is invalid, and confirming with none clears the results.
 > - **Exclude dialog** — *Exclude All* and *Keep All* set every checkbox at once; the confirm button shows how many entries will be excluded.
 > - **Overwrite prompt** — Generate and the Hash tab's export ask for confirmation before replacing an existing file.
 > - **Flatpak** — when running as a Flatpak package, a startup warning explains the sandbox limits and can be suppressed with *Don't show this warning again*.
@@ -145,7 +145,7 @@ Scans files and directories for checksums embedded in file names according to th
 
 `--files-to-scan` defaults to `discover.sources_dialog.files_to_scan` (`with_checksum`). The value must be spelled exactly as listed above; an unknown spelling is rejected with the list of valid values.
 
-**Name format.** `--name-format` (default from `discover.sources_dialog.name_format`) controls how the checksum is laid out in the file name. The default `%FILENAME [%HASH]%DOTEXT` keeps the historical bracketed layout. Placeholders:
+**Name format.** `--name-format` (default from `discover.sources_dialog.name_format`) controls how the checksum is laid out in the file name. The built-in default `%FILENAME [%HASH]%DOTEXT` keeps the historical bracketed layout. Placeholders:
 
 | Placeholder | Meaning |
 |-------------|---------|
@@ -153,7 +153,7 @@ Scans files and directories for checksums embedded in file names according to th
 | `%HASH` | CRC-32 checksum (8 hex characters) |
 | `%DOTEXT` | Extension including its leading dot (empty when the name has none) |
 
-Each placeholder must appear exactly once, `%DOTEXT` must be last, and the format must not contain `/`, `\`, or NUL. A dotfile such as `.hidden` is treated as extensionless; `archive.tar.gz` splits into `archive.tar` + `.gz`. A format that places text before `%FILENAME` makes a leading-dot name start with that text, so its dot suffix is then treated as an extension. Names that do not match the configured format are treated as having no embedded checksum; changing the format does not migrate existing names automatically. The Discover dialog disables its action button while the field is invalid, and an invalid value in `settings.yaml` is reset to the default when the file is loaded.
+Each placeholder must appear exactly once, `%DOTEXT` must be last, and the format must not contain `/`, `\`, or NUL. A dotfile such as `.hidden` is treated as extensionless; `archive.tar.gz` splits into `archive.tar` + `.gz`. Names that do not match the configured format are treated as having no embedded checksum; changing the format does not migrate existing names automatically. The Discover dialog disables its action button while the field is invalid, and an invalid value in `settings.yaml` is reset to the default when the file is loaded.
 
 **Checksum actions:**
 
@@ -191,7 +191,7 @@ Each file receives one status:
 
 When the run renames a file listed as an explicit source, the source list follows the new name, so a repeated run scans the renamed file instead of rejecting the old path as unavailable. A source that fails to rename keeps its old name — the file itself is still there.
 
-Rewrites never overwrite an existing name: if the target already exists — including a name created earlier in the same run — the file is `FAILED`. Renames happen while the run streams; canceling the run leaves already renamed files renamed and does not roll back. `remove` only checks that the path is a regular file and does not read its contents, so its `Hash` and `Expected Hash` columns are `00000000`; the removed checksum is shown in the note.
+Rewrites never overwrite an existing name: if the target already exists — including a name created earlier in the same run — the file is `FAILED`. The existence check is not atomic against another process creating the same target at that instant. Renames happen while the run streams; canceling the run leaves already renamed files renamed and does not roll back. `remove` only checks that the path is a regular file and does not read its contents, so its `Hash` and `Expected Hash` columns are `00000000`; the removed checksum is shown in the note.
 
 `--follow-symbolic-links` defaults to `discover.sources_dialog.follow_symbolic_links` (`true`); pass `--follow-symbolic-links=false` to ignore symbolic links. With following enabled, broken links in the selected scope are reported as `FAILED`.
 `--skip-hidden` defaults to `discover.sources_dialog.skip_hidden` (`false`); when set, hidden files and directories (dot-prefixed on Unix, the hidden attribute on Windows) are not scanned and are reported as `SKIPPED`. Otherwise hidden files are scanned like any other file. Non-regular files (FIFOs, sockets, devices) are reported as `FAILED` whenever the action needs to read or rename them; a file skipped without being read is `SKIPPED`.

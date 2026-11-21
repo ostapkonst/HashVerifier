@@ -36,6 +36,7 @@ type NameFormat struct {
 	re          *regexp.Regexp
 	filenameIdx int
 	hashIdx     int
+	dotExtIdx   int
 }
 
 // CompileNameFormat validates format and prepares it for Parse; the returned value is safe to
@@ -45,9 +46,7 @@ func CompileNameFormat(format string) (NameFormat, error) {
 		return NameFormat{}, err
 	}
 
-	prefix := strings.TrimSuffix(format, nameFormatDotExt)
-
-	re, filenameIdx, hashIdx, err := compileNameFormatRegex(prefix)
+	re, filenameIdx, hashIdx, dotExtIdx, err := compileNameFormatRegex(format)
 	if err != nil {
 		return NameFormat{}, err
 	}
@@ -57,6 +56,7 @@ func CompileNameFormat(format string) (NameFormat, error) {
 		re:          re,
 		filenameIdx: filenameIdx,
 		hashIdx:     hashIdx,
+		dotExtIdx:   dotExtIdx,
 	}, nil
 }
 
@@ -65,16 +65,15 @@ func (f NameFormat) String() string {
 	return f.raw
 }
 
-// Parse matches name against f and reports whether it carries a checksum. The extension is
-// always split off first, so %DOTEXT must be the final element of the format.
+// Parse matches the whole name against f and reports whether it carries a checksum. Matching
+// the template end-to-end keeps the extension capture consistent with Format, including names
+// without an extension.
 func (f NameFormat) Parse(name string) (ParsedName, bool) {
 	if f.re == nil {
 		return ParsedName{}, false
 	}
 
-	stemWithChecksum, dotExt := SplitName(name)
-
-	m := f.re.FindStringSubmatch(stemWithChecksum)
+	m := f.re.FindStringSubmatch(name)
 	if m == nil {
 		return ParsedName{}, false
 	}
@@ -82,7 +81,7 @@ func (f NameFormat) Parse(name string) (ParsedName, bool) {
 	return ParsedName{
 		Stem:     m[f.filenameIdx],
 		Checksum: m[f.hashIdx],
-		DotExt:   dotExt,
+		DotExt:   m[f.dotExtIdx],
 	}, true
 }
 
@@ -95,7 +94,7 @@ func (f NameFormat) Format(stem, checksum, dotExt string) string {
 	).Replace(f.raw)
 }
 
-// Apply splits name into stem and extension, then formats it with checksum.
+// Apply splits a plain name into stem and extension, then formats it with checksum.
 func (f NameFormat) Apply(name, checksum string) string {
 	stem, dotExt := SplitName(name)
 
@@ -103,7 +102,7 @@ func (f NameFormat) Apply(name, checksum string) string {
 }
 
 // SplitName returns the stem and the extension with its leading dot; a dotfile such as ".hidden"
-// is treated as extensionless, matching the convention used by the checksum-in-name rewrites.
+// is treated as extensionless. It is used when applying a format to a plain name.
 func SplitName(name string) (stem, dotExt string) {
 	dotExt = filepath.Ext(name)
 	if dotExt == name {
@@ -175,32 +174,36 @@ func ValidateNameFormat(format string) error {
 	return nil
 }
 
-// compileNameFormatRegex turns the part before %DOTEXT into an anchored regexp with named
-// captures; %FILENAME is greedy so the last checksum-shaped text in a prefix wins.
-func compileNameFormatRegex(prefix string) (*regexp.Regexp, int, int, error) {
+// compileNameFormatRegex turns the full layout into an anchored regexp with named captures;
+// %FILENAME is greedy so the last checksum-shaped text in a prefix wins.
+func compileNameFormatRegex(format string) (*regexp.Regexp, int, int, int, error) {
 	var b strings.Builder
 
 	b.WriteString("(?s)^")
 
-	for i := 0; i < len(prefix); {
+	for i := 0; i < len(format); {
 		switch {
-		case strings.HasPrefix(prefix[i:], nameFormatFilename):
+		case strings.HasPrefix(format[i:], nameFormatFilename):
 			b.WriteString("(?P<filename>.*)")
 
 			i += len(nameFormatFilename)
-		case strings.HasPrefix(prefix[i:], nameFormatHash):
+		case strings.HasPrefix(format[i:], nameFormatHash):
 			b.WriteString("(?P<hash>[0-9a-fA-F]{8})")
 
 			i += len(nameFormatHash)
-		case prefix[i] == '%':
-			return nil, -1, -1, fmt.Errorf("unknown placeholder at position %d", i)
+		case strings.HasPrefix(format[i:], nameFormatDotExt):
+			b.WriteString(`(?P<dotext>\.[^.]*)?`)
+
+			i += len(nameFormatDotExt)
+		case format[i] == '%':
+			return nil, -1, -1, -1, fmt.Errorf("unknown placeholder at position %d", i)
 		default:
-			j := strings.IndexByte(prefix[i:], '%')
+			j := strings.IndexByte(format[i:], '%')
 			if j < 0 {
-				j = len(prefix) - i
+				j = len(format) - i
 			}
 
-			b.WriteString(regexp.QuoteMeta(prefix[i : i+j]))
+			b.WriteString(regexp.QuoteMeta(format[i : i+j]))
 			i += j
 		}
 	}
@@ -209,17 +212,18 @@ func compileNameFormatRegex(prefix string) (*regexp.Regexp, int, int, error) {
 
 	re, err := regexp.Compile(b.String())
 	if err != nil {
-		return nil, -1, -1, fmt.Errorf("compile name format: %w", err)
+		return nil, -1, -1, -1, fmt.Errorf("compile name format: %w", err)
 	}
 
 	filenameIdx := re.SubexpIndex("filename")
 	hashIdx := re.SubexpIndex("hash")
+	dotExtIdx := re.SubexpIndex("dotext")
 
-	if filenameIdx < 0 || hashIdx < 0 {
-		return nil, -1, -1, errors.New("name format misses %FILENAME or %HASH")
+	if filenameIdx < 0 || hashIdx < 0 || dotExtIdx < 0 {
+		return nil, -1, -1, -1, errors.New("name format misses %FILENAME, %HASH, or %DOTEXT")
 	}
 
-	return re, filenameIdx, hashIdx, nil
+	return re, filenameIdx, hashIdx, dotExtIdx, nil
 }
 
 // ApplyNameFormat compiles format and expands it for name using checksum.

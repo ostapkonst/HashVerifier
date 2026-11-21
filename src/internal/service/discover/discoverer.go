@@ -349,7 +349,7 @@ func (d *Discoverer) verifyEntry(entry discoveredFile) (result.DiscoverResult, b
 	return mismatchResult(entry.Path, entry.Checksum, actual, hashResult.ReadBytes), true
 }
 
-// addEntry hashes a checksum-less file and inserts the computed checksum before its extension.
+// addEntry hashes a checksum-less file and applies the configured name format.
 func (d *Discoverer) addEntry(entry discoveredFile) (result.DiscoverResult, bool) {
 	hashResult, err := d.hashFile(entry.Path)
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/gotk3/gotk3/glib"
 	"github.com/gotk3/gotk3/gtk"
+	"github.com/gotk3/gotk3/pango"
 
 	"github.com/ostapkonst/HashVerifier/internal/domain/embedded"
 	"github.com/ostapkonst/HashVerifier/internal/domain/scan"
@@ -347,9 +348,10 @@ func NewDiscoverSourcesDialog(parent *gtk.Window, title string, current Discover
 		MustWidget("Label", "NewDiscoverSourcesDialog:previewLabel", err)
 	}
 
-	// One line per state: the constant-size content box cannot wrap a label correctly, so the
-	// texts stay short enough to fit the full width.
+	// One line per state: the constant-size content box cannot wrap a label correctly, so
+	// long formats are ellipsized instead of stretching the dialog.
 	previewLabel.SetXAlign(0)
+	previewLabel.SetEllipsize(pango.ELLIPSIZE_END)
 
 	previewFrame, err := newSectionFrame("Preview")
 	if err != nil {
@@ -395,7 +397,7 @@ func NewDiscoverSourcesDialog(parent *gtk.Window, title string, current Discover
 			return
 		}
 
-		previewLabel.SetMarkup("<small>" + previewText(scope, action, formattedSample) + "</small>")
+		previewLabel.SetMarkup("<small>" + escapePangoMarkup(previewText(scope, action, formattedSample)) + "</small>")
 	}
 
 	for _, btn := range []*gtk.RadioButton{
