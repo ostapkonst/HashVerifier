@@ -25,7 +25,8 @@ func ChangeFileExtension(filename, ext string) string {
 	return filenameWithoutExtension + ext
 }
 
-// GenChecksumFilename returns directory+ext for hierarchical output; "" when directory is a root path.
+// GenChecksumFilename returns directory+ext for hierarchical output; the zero CleanPath when
+// directory is a root path.
 func GenChecksumFilename(directory fs.CleanPath, ext string) fs.CleanPath {
 	if IsRootPath(directory) {
 		return fs.CleanPath{}

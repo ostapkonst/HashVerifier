@@ -28,14 +28,14 @@ var (
 	ErrUnknownFormat = errors.New("unknown format")
 )
 
-// CheckSumLine is one parsed entry: a rel-path paired with its hex digest.
+// CheckSumLine is one parsed entry: a checksum path paired with its hex digest.
 type CheckSumLine struct {
 	RelPath checksum.Path
 	Hash    string
 }
 
 // ParseCheckSum reads the checksum file and returns its entries. Honors ctx cancellation.
-// Returned paths are normalized (backslashes mapped to '/', then filepath.Clean), so a checksum
+// Returned checksum paths are normalized (backslashes mapped to '/', then filepath.Clean), so a checksum
 // file written on Windows resolves on any host.
 func ParseCheckSum(ctx context.Context, filename fs.CleanPath, algoType algorithm.Algorithm) (lines []CheckSumLine, err error) {
 	select {

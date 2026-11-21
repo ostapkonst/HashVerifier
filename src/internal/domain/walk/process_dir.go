@@ -158,7 +158,7 @@ func symlinkCallback(path string, followSymbolicLinks bool, result *WalkResult) 
 	return nil
 }
 
-// GetPrefixForFilesInChecksum returns the path prefix to prepend to entries: the source
+// GetPrefixForFilesInChecksum returns the checksum-path prefix to prepend to entries: the source
 // directory's name when the checksum file sits in the source directory's parent directory
 // (a sibling of it), and the source directory's absolute path in every other case.
 func GetPrefixForFilesInChecksum(folder, file fs.CleanPath) (checksum.Path, error) {

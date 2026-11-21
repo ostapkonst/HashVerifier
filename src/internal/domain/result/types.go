@@ -14,7 +14,8 @@ import (
 const ProgressUpdateInterval = 50 * time.Millisecond
 
 // VerifyResult is one file's verify outcome — emitted as the verifier streams so the
-// GUI can render rows as they complete.
+// GUI can render rows as they complete. Path is the checksum-file path; FullPath is the
+// resolved host path.
 type VerifyResult struct {
 	Path         checksum.Path
 	FullPath     fs.CleanPath
@@ -26,8 +27,9 @@ type VerifyResult struct {
 }
 
 // GenerateResult is one file's generate outcome — emitted as the generator streams so the
-// GUI can render rows as they complete. Note carries raw informational text (the skip reason),
-// while Err carries a failure only.
+// GUI can render rows as they complete. RelPath is the checksum-file path; FullPath is the
+// resolved host path. Note carries raw informational text (the skip reason), while Err
+// carries a failure only.
 type GenerateResult struct {
 	RelPath   checksum.Path
 	FullPath  fs.CleanPath

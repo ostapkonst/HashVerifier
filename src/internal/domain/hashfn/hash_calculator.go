@@ -81,13 +81,13 @@ func (c *HashCalculator) Progress() float64 {
 	return float64(readBytes) / float64(c.fileSize)
 }
 
-// ValidatePathForFormat reports whether path cannot be represented unambiguously in a checksum line
-// of algoType's format: backslash (on Unix-like hosts only), newline and CR are rejected for every
-// format; SFV additionally rejects a leading ';' in the first column (parsed as a comment) and
-// trailing whitespace (eaten by the parser's separator regex). Leading whitespace is preserved by
-// the parser and is therefore allowed. The check must run on the exact relative path that lands in
-// the checksum line — the walk path would otherwise prepend an absolute root and shift the
-// characters the guard looks for.
+// ValidatePathForFormat reports whether a checksum path cannot be represented unambiguously in a
+// checksum line of algoType's format: backslash (on Unix-like hosts only), newline and CR are
+// rejected for every format; SFV additionally rejects a leading ';' in the first column (parsed as
+// a comment) and trailing whitespace (eaten by the parser's separator regex). Leading whitespace is
+// preserved by the parser and is therefore allowed. The check must run on the exact relative path
+// that lands in the checksum line — the walk path would otherwise prepend an absolute root and
+// shift the characters the guard looks for.
 func ValidatePathForFormat(path checksum.Path, algoType algorithm.Algorithm) error {
 	switch {
 	case os.PathSeparator == '/' && strings.Contains(path.String(), "\\"):

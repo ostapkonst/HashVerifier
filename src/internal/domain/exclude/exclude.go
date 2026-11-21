@@ -1,6 +1,6 @@
 // Package exclude evaluates user-supplied path rules against files discovered during generate.
-// A Rule is built once via ParseRule and stored after filepath.Clean (OS-aware "./" and ".."
-// resolution; no separator conversion). All consumers — CLI, GUI dialog, generator — share
+// A Rule is built once via ParseRule and stored as a CleanPath after filepath.Clean (OS-aware
+// "./" and ".." resolution; no separator conversion). All consumers — CLI, GUI dialog, generator — share
 // that single normalization so every consumer observes identical matching semantics on a
 // given platform. A rule matches a top-level tree entry by name (the entry itself, and its
 // contents if it's a directory).
