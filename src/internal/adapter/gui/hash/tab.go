@@ -281,6 +281,24 @@ func (t *HashTab) exportSelectedHash() {
 		return
 	}
 
+	// The output must carry the exported algorithm's own extension: Verify derives the algorithm
+	// from the output name, so a digest saved under a mismatched extension would later be verified
+	// under the wrong algorithm. This mirrors the CLI, which infers it from the output path.
+	outputAlgo, algoErr := algorithm.AlgorithmFromExtension(savePath)
+	if algoErr != nil {
+		widgets.ShowError(t.Window, "Export Hash",
+			fmt.Sprintf("Cannot export %s digest to %s:\n%v", algoType.String(), savePath, algoErr))
+
+		return
+	}
+
+	if outputAlgo != algoType {
+		widgets.ShowError(t.Window, "Export Hash",
+			fmt.Sprintf("%s digest must be saved as %s:\n%s", algoType.String(), outputAlgo.Extension(), savePath))
+
+		return
+	}
+
 	// The output must not be the file being hashed (or a hard-link/symlink alias): writing the
 	// checksum line over the source would destroy its content.
 	if same, err := fs.SameFile(sourcePath, savePath); err != nil {
