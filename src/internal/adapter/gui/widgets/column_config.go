@@ -42,7 +42,7 @@ func NewVerifyColumnConfig() *ColumnConfig {
 }
 
 // NewHashColumnConfig maps the Hash tab's movable display columns to stable internal names.
-// The leading checkbox column has no title and is deliberately left out, so it keeps its position.
+// The leading checkbox column has no title and is deliberately left out; HashTab pins it first.
 func NewHashColumnConfig() *ColumnConfig {
 	return &ColumnConfig{
 		titleToName: map[string]string{

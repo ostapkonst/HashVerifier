@@ -33,20 +33,21 @@ import (
 // (single file, per-algorithm toggles).
 type HashTab struct {
 	*base.TabBase
-	entryFile           *gtk.Entry
-	btnBrowseFile       *gtk.Button
-	treeHash            *gtk.TreeView
-	listStore           *gtk.ListStore
-	chkHashOnOpen       *gtk.CheckButton
-	frameHashProgress   *gtk.Frame
-	progressBar         *gtk.ProgressBar
-	cellRendererToggle  *gtk.CellRendererToggle
-	contextMenuProvider *widgets.ContextMenuProvider
-	searchEntry         *gtk.SearchEntry
-	toggleColumn        *gtk.TreeViewColumn
-	hdrChkAllAlgos      *gtk.CheckButton
-	hashedFilePath      fs.CleanPath
-	algoByExt           map[string]algorithm.Algorithm
+	entryFile            *gtk.Entry
+	btnBrowseFile        *gtk.Button
+	treeHash             *gtk.TreeView
+	listStore            *gtk.ListStore
+	chkHashOnOpen        *gtk.CheckButton
+	frameHashProgress    *gtk.Frame
+	progressBar          *gtk.ProgressBar
+	cellRendererToggle   *gtk.CellRendererToggle
+	contextMenuProvider  *widgets.ContextMenuProvider
+	searchEntry          *gtk.SearchEntry
+	toggleColumn         *gtk.TreeViewColumn
+	hdrChkAllAlgos       *gtk.CheckButton
+	hashedFilePath       fs.CleanPath
+	algoByExt            map[string]algorithm.Algorithm
+	enforcingColumnOrder bool
 }
 
 // NewHashTab initializes the Hash tab's widgets, restores persisted settings, and connects every handler.
@@ -150,6 +151,8 @@ func (t *HashTab) setupHandlers() {
 	})
 	t.setupContextMenu()
 	t.SetupColumnHandlers(t.treeHash, func() {
+		t.ensureToggleColumnFirst()
+
 		if err := t.saveSettings(); err != nil {
 			t.LogError("save hash settings", err)
 		}
@@ -791,6 +794,26 @@ func (t *HashTab) saveSettings() error {
 	t.Settings.Hash.HashOnOpen = t.chkHashOnOpen.GetActive()
 
 	return t.Settings.AsyncSave()
+}
+
+func (t *HashTab) ensureToggleColumnFirst() {
+	if t.enforcingColumnOrder {
+		return
+	}
+
+	columns := t.treeHash.GetColumns()
+	if columns == nil {
+		return
+	}
+
+	first, ok := columns.Data().(*gtk.TreeViewColumn)
+	if !ok || first == t.toggleColumn {
+		return
+	}
+
+	t.enforcingColumnOrder = true
+	t.treeHash.MoveColumnAfter(t.toggleColumn, nil)
+	t.enforcingColumnOrder = false
 }
 
 func (t *HashTab) setupSearchCSS() {
