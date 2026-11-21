@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/gotk3/gotk3/glib"
@@ -106,6 +107,10 @@ func (t *HashTab) populateAlgorithmTable() {
 		}
 
 		if err := t.listStore.SetValue(iter, 3, enabledAlgos[a.Extension()]); err != nil {
+			widgets.MustWidget("ListStore", "HashTab.populateAlgorithms", err)
+		}
+
+		if err := t.listStore.SetValue(iter, 4, strconv.Itoa(algorithm.GetHashLength(a)*4)); err != nil {
 			widgets.MustWidget("ListStore", "HashTab.populateAlgorithms", err)
 		}
 
@@ -209,11 +214,11 @@ func (t *HashTab) forEachRow(fn func(iter *gtk.TreeIter) bool) {
 }
 
 func (t *HashTab) setupContextMenu() {
-	columnLabels := []string{"algorithm", "hashsum"}
+	columnLabels := []string{"algorithm", "bit length", "hashsum"}
 	t.contextMenuProvider.CreateMenuWithExportItem(
 		"Export hash",
 		t.exportSelectedHash,
-		[]int{0, 1},
+		[]int{0, 4, 1},
 		columnLabels,
 	)
 	t.contextMenuProvider.ConnectRightClick(t.contextMenuProvider.ShowMenu)
