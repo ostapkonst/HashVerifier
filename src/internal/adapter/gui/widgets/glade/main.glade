@@ -1584,6 +1584,7 @@ Author: ostapkonst
                               <object class="GtkTreeViewColumn">
                                 <property name="resizable">True</property>
                                 <property name="title" translatable="yes">Algorithm</property>
+                                <property name="reorderable">True</property>
                                 <child>
                                   <object class="GtkCellRendererText"/>
                                   <attributes>
@@ -1596,6 +1597,7 @@ Author: ostapkonst
                               <object class="GtkTreeViewColumn">
                                 <property name="resizable">True</property>
                                 <property name="title" translatable="yes">Bits</property>
+                                <property name="reorderable">True</property>
                                 <property name="alignment">1</property>
                                 <child>
                                   <object class="GtkCellRendererText">
@@ -1611,6 +1613,7 @@ Author: ostapkonst
                               <object class="GtkTreeViewColumn">
                                 <property name="resizable">True</property>
                                 <property name="title" translatable="yes">Hashsum</property>
+                                <property name="reorderable">True</property>
                                 <child>
                                   <object class="GtkCellRendererText"/>
                                   <attributes>

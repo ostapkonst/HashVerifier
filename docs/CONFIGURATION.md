@@ -116,6 +116,7 @@ Typical use cases: CI/automation, ephemeral containers, Flatpak or sandbox runs 
 | Setting | Default | CLI Flag | Description |
 |---------|---------|----------|-------------|
 | `hash.algorithms` | `.md5, .sha1, .sha256` | `--algorithms` | Default hash algorithms for `hash` command and GUI (e.g., `.md5`, `.sha256`) |
+| `hash.column_order` | `algorithm, bits, hashsum` | — | Order of columns in Hash tab |
 | `hash.hash_on_open` | `true` | — | Auto-start hashing when opening a file |
 
 > **CLI flag override.** Each flag listed above takes precedence over its corresponding setting when the flag is passed explicitly. Without the flag, the value comes from `settings.yaml`.

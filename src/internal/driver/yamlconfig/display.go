@@ -36,6 +36,7 @@ var descriptionsMap = map[string]string{
 	"verify.sort_column":                            "Column to sort by in Verify tab",
 	"verify.sort_order":                             "Sort order in Verify tab (asc/desc)",
 	"hash.algorithms":                               "Default hash algorithms for hash command and GUI (e.g., .sha256, .md5)",
+	"hash.column_order":                             "Order of columns in Hash tab",
 	"hash.hash_on_open":                             "Auto-start hashing when opening a file",
 	"discover.column_order":                         "Order of columns in Discover tab",
 	"discover.sort_column":                          "Column to sort by in Discover tab",
@@ -229,6 +230,12 @@ func GetAllSettingsInfo(cfg, defaults *SettingsBase) []SettingsSection {
 					Value:       formatSettingValueSlice(cfg.Hash.Algorithms),
 					Default:     formatSettingValueSlice(defaults.Hash.Algorithms),
 					Description: descriptionsMap["hash.algorithms"],
+				},
+				{
+					Name:        "column_order",
+					Value:       formatSettingValueSlice(cfg.Hash.ColumnOrder),
+					Default:     formatSettingValueSlice(defaults.Hash.ColumnOrder),
+					Description: descriptionsMap["hash.column_order"],
 				},
 				{
 					Name:        "hash_on_open",

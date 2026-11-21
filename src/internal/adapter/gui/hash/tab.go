@@ -51,7 +51,7 @@ type HashTab struct {
 // NewHashTab initializes the Hash tab's widgets, restores persisted settings, and connects every handler.
 func NewHashTab(ctx context.Context, builder *gtk.Builder, window *gtk.Window, settings *settings.Settings) *HashTab {
 	tab := &HashTab{
-		TabBase: base.NewTabBase(ctx, builder, window, settings, nil),
+		TabBase: base.NewTabBase(ctx, builder, window, settings, widgets.NewHashColumnConfig()),
 	}
 	tab.getWidgets()
 	tab.contextMenuProvider = widgets.NewContextMenuProvider(tab.treeHash, tab.listStore)
@@ -141,6 +141,11 @@ func (t *HashTab) setupHandlers() {
 		}
 	})
 	t.setupContextMenu()
+	t.SetupColumnHandlers(t.treeHash, func() {
+		if err := t.saveSettings(); err != nil {
+			t.LogError("save hash settings", err)
+		}
+	})
 	t.searchEntry.Connect("search-changed", func() {
 		t.applySearchHighlighting()
 	})
@@ -750,6 +755,7 @@ func (t *HashTab) clearHashResults() {
 }
 
 func (t *HashTab) applySettingsToUI() {
+	t.ColumnConfig.ApplyColumnOrder(t.treeHash, t.Settings.Hash.ColumnOrder)
 	t.populateAlgorithmTable()
 	t.chkHashOnOpen.SetActive(t.Settings.Hash.HashOnOpen)
 }
@@ -759,6 +765,7 @@ func (t *HashTab) saveSettings() error {
 		return nil
 	}
 
+	t.Settings.Hash.ColumnOrder = t.ColumnConfig.GetColumnOrder(t.treeHash)
 	t.Settings.Hash.Algorithms = t.getSelectedAlgorithms()
 	t.Settings.Hash.HashOnOpen = t.chkHashOnOpen.GetActive()
 

@@ -156,6 +156,7 @@ func (s *SettingsBase) Validate() []ValidationWarning {
 
 	warnings = append(warnings, resetOrder(&s.Generate.ColumnOrder, defaults.Generate.ColumnOrder, "generate.column_order")...)
 	warnings = append(warnings, resetOrder(&s.Verify.ColumnOrder, defaults.Verify.ColumnOrder, "verify.column_order")...)
+	warnings = append(warnings, resetOrder(&s.Hash.ColumnOrder, defaults.Hash.ColumnOrder, "hash.column_order")...)
 	warnings = append(warnings, resetOrder(&s.Discover.ColumnOrder, defaults.Discover.ColumnOrder, "discover.column_order")...)
 
 	if !slices.Contains(s.Generate.ColumnOrder, s.Generate.SortColumn) ||

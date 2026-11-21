@@ -90,8 +90,9 @@ type VerifySettings struct {
 
 // HashSettings is the persisted "hash" subsection of settings.yaml.
 type HashSettings struct {
-	Algorithms []string `yaml:"algorithms"`
-	HashOnOpen bool     `yaml:"hash_on_open"`
+	Algorithms  []string `yaml:"algorithms"`
+	ColumnOrder []string `yaml:"column_order"`
+	HashOnOpen  bool     `yaml:"hash_on_open"`
 }
 
 // DiscoverSourcesDialogSettings persists the Discover Files dialog's size and scan options.
@@ -217,8 +218,9 @@ func DefaultSettings() *SettingsBase {
 			SortOrder:      SortOrderDesc,
 		},
 		Hash: HashSettings{
-			Algorithms: []string{".md5", ".sha1", ".sha256"},
-			HashOnOpen: true,
+			Algorithms:  []string{".md5", ".sha1", ".sha256"},
+			ColumnOrder: []string{"algorithm", "bits", "hashsum"},
+			HashOnOpen:  true,
 		},
 		Discover: DiscoverSettings{
 			ColumnOrder: []string{"idx", "status", "path", "size", "hash", "expected_hash", "note"},

@@ -41,6 +41,18 @@ func NewVerifyColumnConfig() *ColumnConfig {
 	}
 }
 
+// NewHashColumnConfig maps the Hash tab's movable display columns to stable internal names.
+// The leading checkbox column has no title and is deliberately left out, so it keeps its position.
+func NewHashColumnConfig() *ColumnConfig {
+	return &ColumnConfig{
+		titleToName: map[string]string{
+			"Algorithm": "algorithm",
+			"Bits":      "bits",
+			"Hashsum":   "hashsum",
+		},
+	}
+}
+
 // NewDiscoverColumnConfig maps the Discover tab's display columns to stable internal names.
 func NewDiscoverColumnConfig() *ColumnConfig {
 	return &ColumnConfig{
@@ -179,11 +191,15 @@ func applyColumnOrder(treeView *gtk.TreeView, order []string, titleToName map[st
 	columns := treeView.GetColumns()
 	columnMap := make(map[string]*gtk.TreeViewColumn)
 
+	var current []*gtk.TreeViewColumn
+
 	for l := columns; l != nil; l = l.Next() {
 		col, ok := l.Data().(*gtk.TreeViewColumn)
 		if !ok {
 			continue
 		}
+
+		current = append(current, col)
 
 		name := getColumnTitle(col, titleToName)
 		if name != "" {
@@ -191,11 +207,31 @@ func applyColumnOrder(treeView *gtk.TreeView, order []string, titleToName map[st
 		}
 	}
 
-	for i := len(order) - 1; i >= 0; i-- {
-		name := order[i]
-		if col, ok := columnMap[name]; ok {
-			treeView.MoveColumnAfter(col, nil)
+	target := make([]*gtk.TreeViewColumn, 0, len(current))
+	next := 0
+
+	for _, col := range current {
+		if getColumnTitle(col, titleToName) == "" || next >= len(order) {
+			target = append(target, col)
+
+			continue
 		}
+
+		name := order[next]
+		next++
+
+		if mapped, ok := columnMap[name]; ok {
+			target = append(target, mapped)
+		} else {
+			target = append(target, col)
+		}
+	}
+
+	var previous *gtk.TreeViewColumn
+
+	for _, col := range target {
+		treeView.MoveColumnAfter(col, previous)
+		previous = col
 	}
 }
 
