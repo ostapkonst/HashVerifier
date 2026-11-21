@@ -15,6 +15,7 @@ import (
 	"github.com/ostapkonst/HashVerifier/internal/domain/result"
 	"github.com/ostapkonst/HashVerifier/internal/platform/crash"
 	"github.com/ostapkonst/HashVerifier/internal/platform/errs"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // VerifierStatusType marks whether a Verifier has begun or completed its run.
@@ -38,7 +39,7 @@ type Verifier struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	filename                string
+	filename                fs.CleanPath
 	stats                   result.VerifierStats
 	algo                    algorithm.Algorithm
 	currFileHashingProgress atomic.Value
@@ -52,7 +53,7 @@ type Verifier struct {
 }
 
 // NewVerifier constructs a Verifier; Start kicks off parse/rehash, Wait/Results consume it.
-func NewVerifier(ctx context.Context, filename string, algo algorithm.Algorithm) *Verifier {
+func NewVerifier(ctx context.Context, filename fs.CleanPath, algo algorithm.Algorithm) *Verifier {
 	ctx, cancel := context.WithCancel(ctx)
 
 	v := &Verifier{
@@ -170,13 +171,13 @@ func (v *Verifier) run() {
 	// Every early return must leave a terminal error in v.err (cap-1 channel, single-producer);
 	// cancel exits send ctx.Err() themselves because they bypass the err-send branch.
 
-	baseDir := filepath.Dir(v.filename)
+	baseDir := filepath.Dir(v.filename.String())
 
 	v.updateCurrentFileOrStatus("forming a list of files for verification...")
 
 	checkSum, err := parser.ParseCheckSum(v.ctx, v.filename, v.algo)
 	if err != nil {
-		v.err <- fmt.Errorf("verifying %s: %w", v.filename, err)
+		v.err <- fmt.Errorf("verifying %s: %w", v.filename.String(), err)
 		return
 	}
 
@@ -185,20 +186,20 @@ func (v *Verifier) run() {
 	for _, line := range checkSum {
 		select {
 		case <-v.ctx.Done():
-			v.err <- fmt.Errorf("verifying %s: %w", v.filename, v.ctx.Err())
+			v.err <- fmt.Errorf("verifying %s: %w", v.filename.String(), v.ctx.Err())
 			return
 		default:
 		}
 
-		var path string
+		var path fs.CleanPath
 
-		if filepath.IsAbs(line.RelPath) {
+		if filepath.IsAbs(line.RelPath.String()) {
 			path = line.RelPath
 		} else {
-			path = filepath.Join(baseDir, line.RelPath)
+			path = fs.CleanPathFromTrusted(filepath.Join(baseDir, line.RelPath.String()))
 		}
 
-		v.updateCurrentFileOrStatus(path)
+		v.updateCurrentFileOrStatus(path.String())
 
 		hashCalc := hashfn.NewHashCalculator(path, v.algo, v.speedTracker)
 		v.currFileHashingProgress.Store(hashCalc.Progress)
@@ -210,7 +211,7 @@ func (v *Verifier) run() {
 
 		if err != nil {
 			if errs.IsContextDone(err) {
-				v.err <- fmt.Errorf("hashing %s: %w", path, err)
+				v.err <- fmt.Errorf("hashing %s: %w", path.String(), err)
 				return
 			}
 
@@ -237,7 +238,7 @@ func (v *Verifier) run() {
 			Err:          fileErr,
 		}:
 		case <-v.ctx.Done():
-			v.err <- fmt.Errorf("verifying %s: %w", v.filename, v.ctx.Err())
+			v.err <- fmt.Errorf("verifying %s: %w", v.filename.String(), v.ctx.Err())
 			return
 		}
 	}

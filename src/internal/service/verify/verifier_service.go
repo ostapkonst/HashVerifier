@@ -7,11 +7,12 @@ import (
 
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
 	"github.com/ostapkonst/HashVerifier/internal/domain/result"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // VerifyConfig is the input for the blocking VerifyChecksums; the streaming path has its own VerifyStreamingConfig.
 type VerifyConfig struct {
-	ChecksumFile   string
+	ChecksumFile   fs.CleanPath
 	Algorithm      algorithm.Algorithm
 	OnFileVerified func(result result.VerifyResult)
 }
@@ -24,19 +25,19 @@ type VerifyResultStats struct {
 // ValidateChecksumFile rejects paths that are missing, are directories, or are not regular files,
 // before parsing; a FIFO/socket/device checksum file would block the parser's open read forever,
 // so it is refused up front.
-func ValidateChecksumFile(path string) error {
-	fileInfo, err := os.Stat(path)
+func ValidateChecksumFile(path fs.CleanPath) error {
+	fileInfo, err := os.Stat(path.String())
 	if err != nil {
 		// fs.PathError already embeds the op ("stat") and path; another prefix would double them.
 		return err
 	}
 
 	if fileInfo.IsDir() {
-		return fmt.Errorf("checksum path is a directory: %s", path)
+		return fmt.Errorf("checksum path is a directory: %s", path.String())
 	}
 
 	if !fileInfo.Mode().IsRegular() {
-		return fmt.Errorf("checksum path is not a regular file: %s", path)
+		return fmt.Errorf("checksum path is not a regular file: %s", path.String())
 	}
 
 	return nil

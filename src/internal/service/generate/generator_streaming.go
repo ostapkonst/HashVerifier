@@ -15,6 +15,7 @@ import (
 	"github.com/ostapkonst/HashVerifier/internal/domain/walk"
 	"github.com/ostapkonst/HashVerifier/internal/platform/crash"
 	"github.com/ostapkonst/HashVerifier/internal/platform/eol"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // GenerateStreamingResult is one streaming item: a per-file result, a progress tick, or a terminal error.
@@ -30,8 +31,8 @@ type GenerateStreamingResult struct {
 // GenerateStreamingConfig feeds the streaming variant; OnFileHashed is absent because
 // consumers subscribe via the channel.
 type GenerateStreamingConfig struct {
-	InputDir            string
-	OutputFile          string
+	InputDir            fs.CleanPath
+	OutputFile          fs.CleanPath
 	Algorithm           algorithm.Algorithm
 	DirPrefix           string
 	FollowSymbolicLinks bool
@@ -56,7 +57,7 @@ func GenerateChecksumsStreamingToFile(ctx context.Context, cfg GenerateStreaming
 		return nil, algorithm.ErrAlgorithmNotSpecified
 	}
 
-	f, err := os.Create(cfg.OutputFile)
+	f, err := os.Create(cfg.OutputFile.String())
 	if err != nil {
 		return nil, fmt.Errorf("failed to create checksum file: %w", err)
 	}
@@ -128,7 +129,7 @@ func GenerateChecksumsStreamingToFile(ctx context.Context, cfg GenerateStreaming
 
 		for res := range generator.Results() {
 			if res.Status != result.GenSkipped {
-				line := walk.FormatLine(res.RelPath, res.Hash, cfg.Algorithm)
+				line := walk.FormatLine(res.RelPath.String(), res.Hash, cfg.Algorithm)
 
 				if _, err := bw.WriteString(line + eol.PlatformEOL); err != nil {
 					hasError = fmt.Errorf("failed to write line: %w", err)

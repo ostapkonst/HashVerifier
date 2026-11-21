@@ -57,7 +57,7 @@ type Discoverer struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	sources             []string
+	sources             []fs.CleanPath
 	followSymbolicLinks bool
 	skipHidden          bool
 	filesToScan         scan.FilesToScan
@@ -78,7 +78,7 @@ type Discoverer struct {
 // NewDiscoverer constructs a Discoverer; Start kicks off the walk-and-hash run, Wait/Results consume it.
 func NewDiscoverer(
 	ctx context.Context,
-	sources []string,
+	sources []fs.CleanPath,
 	followSymbolicLinks, skipHidden bool,
 	filesToScan scan.FilesToScan,
 	action scan.Action,
@@ -105,7 +105,7 @@ func NewDiscoverer(
 // discoveredFile is one file found under the configured sources; Checksum is empty when the name
 // carries no embedded CRC-32.
 type discoveredFile struct {
-	Path        string
+	Path        fs.CleanPath
 	Checksum    string
 	HasChecksum bool
 	// Hidden marks the file as skipped without hashing: every source that found it considers
@@ -236,7 +236,7 @@ func (d *Discoverer) run() {
 		default:
 		}
 
-		d.updateCurrentFileOrStatus(entry.Path)
+		d.updateCurrentFileOrStatus(entry.Path.String())
 		d.currFileHashingProgress.Store(func() float64 { return 0 })
 
 		if entry.Hidden {
@@ -361,7 +361,7 @@ func (d *Discoverer) addEntry(entry discoveredFile) (result.DiscoverResult, bool
 	}
 
 	actual := strings.ToLower(hashResult.Hash)
-	newBase := d.nameFormat.Apply(filepath.Base(entry.Path), actual)
+	newBase := d.nameFormat.Apply(filepath.Base(entry.Path.String()), actual)
 
 	newPath, err := renameChecked(entry.Path, newBase)
 	if err != nil {
@@ -387,10 +387,10 @@ func (d *Discoverer) fixEntry(entry discoveredFile) (result.DiscoverResult, bool
 		return successResult(entry.Path, entry.Checksum, actual, hashResult.ReadBytes, ""), true
 	}
 
-	parsed, ok := d.nameFormat.Parse(filepath.Base(entry.Path))
+	parsed, ok := d.nameFormat.Parse(filepath.Base(entry.Path.String()))
 	if !ok {
 		return failedResult(entry.Path, entry.Checksum, actual, hashResult.ReadBytes,
-			fmt.Errorf("replace checksum in %s: checksum disappeared", entry.Path)), true
+			fmt.Errorf("replace checksum in %s: checksum disappeared", entry.Path.String())), true
 	}
 
 	newBase := d.nameFormat.Format(parsed.Stem, actual, parsed.DotExt)
@@ -410,17 +410,17 @@ func (d *Discoverer) removeEntry(entry discoveredFile) (result.DiscoverResult, b
 		return failedResult(entry.Path, entry.Checksum, zeroCRC32, 0, err), true
 	}
 
-	parsed, ok := d.nameFormat.Parse(filepath.Base(entry.Path))
+	parsed, ok := d.nameFormat.Parse(filepath.Base(entry.Path.String()))
 	if !ok {
 		return failedResult(entry.Path, entry.Checksum, zeroCRC32, 0,
-			fmt.Errorf("remove checksum from %s: checksum disappeared", entry.Path)), true
+			fmt.Errorf("remove checksum from %s: checksum disappeared", entry.Path.String())), true
 	}
 
 	newBase := parsed.Stem + parsed.DotExt
 
 	if newBase == "" {
 		return failedResult(entry.Path, entry.Checksum, zeroCRC32, 0,
-			fmt.Errorf("remove checksum from %s: the file name would become empty", entry.Path)), true
+			fmt.Errorf("remove checksum from %s: the file name would become empty", entry.Path.String())), true
 	}
 
 	newPath, err := renameChecked(entry.Path, newBase)
@@ -432,7 +432,7 @@ func (d *Discoverer) removeEntry(entry discoveredFile) (result.DiscoverResult, b
 }
 
 // hashFile streams entry through CRC-32 and wires its progress into the shared stats.
-func (d *Discoverer) hashFile(path string) (hashfn.HashResult, error) {
+func (d *Discoverer) hashFile(path fs.CleanPath) (hashfn.HashResult, error) {
 	hashCalc := hashfn.NewHashCalculator(path, algorithm.CRC32, d.speedTracker)
 	d.currFileHashingProgress.Store(hashCalc.Progress)
 
@@ -440,15 +440,15 @@ func (d *Discoverer) hashFile(path string) (hashfn.HashResult, error) {
 }
 
 // ensureRegularFile refuses non-regular paths before a rename, mirroring the hashing guard.
-func ensureRegularFile(path string) error {
-	info, err := os.Stat(path)
+func ensureRegularFile(path fs.CleanPath) error {
+	info, err := os.Stat(path.String())
 	if err != nil {
 		// fs.PathError already embeds the op ("stat") and path; another prefix would double them.
 		return err
 	}
 
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("%s: %w", path, hashfn.ErrNotARegularFile)
+		return fmt.Errorf("%s: %w", path.String(), hashfn.ErrNotARegularFile)
 	}
 
 	return nil
@@ -456,24 +456,24 @@ func ensureRegularFile(path string) error {
 
 // renameChecked renames path to newBase in the same directory, refusing an existing target so a
 // checksum rewrite never overwrites another file.
-func renameChecked(path, newBase string) (string, error) {
+func renameChecked(path fs.CleanPath, newBase string) (fs.CleanPath, error) {
 	if newBase == "" {
-		return "", errors.New("empty target name")
+		return fs.CleanPath{}, errors.New("empty target name")
 	}
 
-	target := filepath.Join(filepath.Dir(path), newBase)
+	target := fs.CleanPathFromTrusted(filepath.Join(filepath.Dir(path.String()), newBase))
 	if target == path {
 		return path, nil
 	}
 
-	if _, err := os.Lstat(target); err == nil {
-		return "", fmt.Errorf("target already exists: %s", target)
+	if _, err := os.Lstat(target.String()); err == nil {
+		return fs.CleanPath{}, fmt.Errorf("target already exists: %s", target.String())
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("stat target %s: %w", target, err)
+		return fs.CleanPath{}, fmt.Errorf("stat target %s: %w", target.String(), err)
 	}
 
-	if err := os.Rename(path, target); err != nil {
-		return "", fmt.Errorf("rename %s to %s: %w", path, target, err)
+	if err := os.Rename(path.String(), target.String()); err != nil {
+		return fs.CleanPath{}, fmt.Errorf("rename %s to %s: %w", path.String(), target.String(), err)
 	}
 
 	return target, nil
@@ -489,7 +489,7 @@ func skippedResult(entry discoveredFile, cause error) result.DiscoverResult {
 	}
 }
 
-func successResult(path, expected, actual string, readBytes int64, note string) result.DiscoverResult {
+func successResult(path fs.CleanPath, expected, actual string, readBytes int64, note string) result.DiscoverResult {
 	return result.DiscoverResult{
 		Path:         path,
 		EmbeddedHash: expected,
@@ -502,14 +502,14 @@ func successResult(path, expected, actual string, readBytes int64, note string) 
 
 // renamedResult records the pre-rename path so a caller holding the file as an explicit
 // source can follow it to the new name.
-func renamedResult(path, renamedFrom, expected, actual string, readBytes int64, note string) result.DiscoverResult {
+func renamedResult(path, renamedFrom fs.CleanPath, expected, actual string, readBytes int64, note string) result.DiscoverResult {
 	res := successResult(path, expected, actual, readBytes, note)
 	res.RenamedFrom = renamedFrom
 
 	return res
 }
 
-func mismatchResult(path, expected, actual string, readBytes int64) result.DiscoverResult {
+func mismatchResult(path fs.CleanPath, expected, actual string, readBytes int64) result.DiscoverResult {
 	return result.DiscoverResult{
 		Path:         path,
 		EmbeddedHash: expected,
@@ -519,7 +519,7 @@ func mismatchResult(path, expected, actual string, readBytes int64) result.Disco
 	}
 }
 
-func failedResult(path, expected, actual string, readBytes int64, err error) result.DiscoverResult {
+func failedResult(path fs.CleanPath, expected, actual string, readBytes int64, err error) result.DiscoverResult {
 	return result.DiscoverResult{
 		Path:         path,
 		EmbeddedHash: expected,
@@ -574,7 +574,7 @@ func (d *Discoverer) collectEntries() (entries []discoveredFile, err error) {
 	}
 
 	for _, source := range d.sources {
-		src, aerr := filepath.Abs(source)
+		src, aerr := filepath.Abs(source.String())
 		if aerr != nil {
 			return nil, aerr
 		}
@@ -585,7 +585,7 @@ func (d *Discoverer) collectEntries() (entries []discoveredFile, err error) {
 		}
 
 		if info.IsDir() {
-			wr, werr := walk.WalkDir(d.ctx, src, d.followSymbolicLinks, false)
+			wr, werr := walk.WalkDir(d.ctx, fs.CleanPathFromTrusted(src), d.followSymbolicLinks, false)
 			if werr != nil {
 				return nil, werr
 			}
@@ -600,7 +600,7 @@ func (d *Discoverer) collectEntries() (entries []discoveredFile, err error) {
 				hidden := false
 
 				if checker != nil {
-					rel, rerr := filepath.Rel(src, f)
+					rel, rerr := filepath.Rel(src, f.String())
 					if rerr != nil {
 						return nil, fmt.Errorf("failed to calculate relative path: %w", rerr)
 					}
@@ -612,13 +612,13 @@ func (d *Discoverer) collectEntries() (entries []discoveredFile, err error) {
 			}
 
 			for _, s := range wr.Skipped {
-				log.Warn().Err(s.Err).Str("path", s.Path).Msg("walk: skipped entry")
+				log.Warn().Err(s.Err).Str("path", s.Path.String()).Msg("walk: skipped entry")
 			}
 
 			continue
 		}
 
-		record(checksumEntry(src, d.nameFormat), false)
+		record(checksumEntry(fs.CleanPathFromTrusted(src), d.nameFormat), false)
 	}
 
 	return entries, nil
@@ -626,8 +626,8 @@ func (d *Discoverer) collectEntries() (entries []discoveredFile, err error) {
 
 // checksumEntry builds a discoveredFile for path, recording the embedded checksum when the name
 // matches the configured format.
-func checksumEntry(path string, format embedded.NameFormat) discoveredFile {
-	parsed, ok := format.Parse(filepath.Base(path))
+func checksumEntry(path fs.CleanPath, format embedded.NameFormat) discoveredFile {
+	parsed, ok := format.Parse(filepath.Base(path.String()))
 	if !ok {
 		return discoveredFile{Path: path}
 	}

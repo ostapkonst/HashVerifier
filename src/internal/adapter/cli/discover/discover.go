@@ -4,7 +4,6 @@ package discover
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/inhies/go-bytesize"
@@ -18,13 +17,20 @@ import (
 	resultpkg "github.com/ostapkonst/HashVerifier/internal/domain/result"
 	"github.com/ostapkonst/HashVerifier/internal/domain/scan"
 	"github.com/ostapkonst/HashVerifier/internal/platform/errs"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 	servicediscover "github.com/ostapkonst/HashVerifier/internal/service/discover"
 )
 
 func execDiscover(ctx context.Context, cmd *cobra.Command, args []string) error {
-	sources := make([]string, 0, len(args))
+	sources := make([]fs.CleanPath, 0, len(args))
+
 	for _, arg := range args {
-		sources = append(sources, filepath.Clean(arg))
+		source, err := fs.NewCleanPath(arg)
+		if err != nil {
+			return &base.ExitError{Code: 1, Err: err}
+		}
+
+		sources = append(sources, source)
 	}
 
 	cfgSettings, err := base.LoadAndLog(cmd)
@@ -81,7 +87,7 @@ func execDiscover(ctx context.Context, cmd *cobra.Command, args []string) error 
 		OnFileDiscovered: func(res resultpkg.DiscoverResult) {
 			commonFields := func(event *zerolog.Event, err error) *zerolog.Event {
 				logger := event.
-					Str("file", res.Path).
+					Str("file", res.Path.String()).
 					Str("status", res.Status.String()).
 					Str("size", bytesize.New(float64(res.ReadBytes)).String()).
 					Str("expected_hash", res.EmbeddedHash).
@@ -114,7 +120,7 @@ func execDiscover(ctx context.Context, cmd *cobra.Command, args []string) error 
 	}
 
 	log.Info().
-		Strs("sources", cfg.Sources).
+		Strs("sources", fs.PathStrings(cfg.Sources)).
 		Bool("follow_symbolic_links", cfg.FollowSymbolicLinks).
 		Bool("skip_hidden", cfg.SkipHidden).
 		Str("files_to_scan", string(cfg.FilesToScan)).

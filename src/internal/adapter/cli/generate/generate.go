@@ -4,7 +4,6 @@ package generate
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/inhies/go-bytesize"
@@ -28,8 +27,15 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
-	inputDir := filepath.Clean(args[0])
-	outputFile := filepath.Clean(args[1])
+	inputDir, err := fs.NewCleanPath(args[0])
+	if err != nil {
+		return &base.ExitError{Code: 1, Err: err}
+	}
+
+	outputFile, err := fs.NewCleanPath(args[1])
+	if err != nil {
+		return &base.ExitError{Code: 1, Err: err}
+	}
 
 	force, err := base.FlagBool(cmd, "force")
 	if err != nil {
@@ -45,7 +51,7 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
-	algorithm, err := base.ResolveGenerateAlgorithm(cmd, outputFile, cfgSettings)
+	algorithm, err := base.ResolveGenerateAlgorithm(cmd, outputFile.String(), cfgSettings)
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to resolve algorithm: %w", err)}
 	}
@@ -92,7 +98,7 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 		OnFileHashed: func(res result.GenerateResult) {
 			commonFields := func(event *zerolog.Event, err error) *zerolog.Event {
 				logger := event.
-					Str("file", res.RelPath).
+					Str("file", res.RelPath.String()).
 					Str("status", res.Status.String()).
 					Str("hash", res.Hash).
 					Str("size", bytesize.New(float64(res.ReadBytes)).String())
@@ -122,8 +128,8 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 	}
 
 	log.Info().
-		Str("input_dir", inputDir).
-		Str("output_file", outputFile).
+		Str("input_dir", inputDir.String()).
+		Str("output_file", outputFile.String()).
 		Str("algorithm", algorithm.String()).
 		Str("dir_prefix", cfg.DirPrefix).
 		Bool("follow_symbolic_links", cfg.FollowSymbolicLinks).
@@ -155,7 +161,7 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 		Msg("Generation stats")
 
 	log.Info().
-		Str("output_file", outputFile).
+		Str("output_file", outputFile.String()).
 		Msg("Generation completed")
 
 	if stats.WithErrors > 0 {

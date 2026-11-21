@@ -8,11 +8,12 @@ import (
 	"github.com/ostapkonst/HashVerifier/internal/domain/embedded"
 	"github.com/ostapkonst/HashVerifier/internal/domain/result"
 	"github.com/ostapkonst/HashVerifier/internal/domain/scan"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // DiscoverConfig is the input for the blocking DiscoverFiles.
 type DiscoverConfig struct {
-	Sources             []string
+	Sources             []fs.CleanPath
 	FollowSymbolicLinks bool
 	SkipHidden          bool
 	FilesToScan         scan.FilesToScan
@@ -29,9 +30,9 @@ type DiscoverResultStats struct {
 // ValidateSources rejects any source that cannot be stat-ed; it runs before a run starts so an
 // obviously invalid selection never launches a goroutine. An empty list is valid: it means there
 // is nothing to scan, and the run completes with zero results.
-func ValidateSources(sources []string) error {
+func ValidateSources(sources []fs.CleanPath) error {
 	for _, src := range sources {
-		if _, err := os.Stat(src); err != nil {
+		if _, err := os.Stat(src.String()); err != nil {
 			// fs.PathError already embeds the op ("stat") and path; another prefix would double them.
 			return err
 		}

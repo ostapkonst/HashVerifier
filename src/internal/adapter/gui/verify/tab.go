@@ -5,7 +5,6 @@ package verify
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 
 	"github.com/gotk3/gotk3/glib"
 	"github.com/gotk3/gotk3/gtk"
@@ -19,6 +18,7 @@ import (
 	settings "github.com/ostapkonst/HashVerifier/internal/driver/yamlconfig"
 	"github.com/ostapkonst/HashVerifier/internal/platform/crash"
 	"github.com/ostapkonst/HashVerifier/internal/platform/errs"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 	"github.com/ostapkonst/HashVerifier/internal/platform/reveal"
 	"github.com/ostapkonst/HashVerifier/internal/service/verify"
 )
@@ -68,12 +68,12 @@ func NewVerifyTab(ctx context.Context, builder *gtk.Builder, window *gtk.Window,
 // Fill sets the checksum-file field from path and auto-starts when VerifyOnOpen is enabled and the algorithm
 // resolves from the filename.
 // Returns base.ErrTabBusy if the tab is currently running.
-func (t *VerifyTab) Fill(path string) error {
+func (t *VerifyTab) Fill(path fs.CleanPath) error {
 	if t.IsBusy() {
 		return base.ErrTabBusy
 	}
 
-	t.entryChecksum.SetText(path)
+	t.entryChecksum.SetText(path.String())
 	t.onEntryChecksumChanged(true, t.onStart)
 
 	return nil
@@ -131,17 +131,7 @@ func (t *VerifyTab) setupHandlers() {
 	})
 }
 
-func (t *VerifyTab) validateInputs(checksumFile string) bool {
-	if checksumFile == "" {
-		widgets.ShowError(t.Window, "No Checksum File", "Please select a checksum file.")
-
-		return false
-	}
-
-	// Validate the cleaned path, the same one the run uses: a trailing separator must
-	// not make an existing file report as unavailable.
-	checksumFile = filepath.Clean(checksumFile)
-
+func (t *VerifyTab) validateInputs(checksumFile fs.CleanPath) bool {
 	if err := verify.ValidateChecksumFile(checksumFile); err != nil {
 		widgets.ShowError(t.Window, "Invalid Checksum Path",
 			fmt.Sprintf("Checksum file is unavailable:\n%s", err))
@@ -165,13 +155,18 @@ func (t *VerifyTab) onStart() {
 		return
 	}
 
-	checksumFile, _ := t.entryChecksum.GetText()
+	checksumRaw, _ := t.entryChecksum.GetText()
+
+	checksumFile, err := fs.NewCleanPath(checksumRaw)
+	if err != nil {
+		widgets.ShowError(t.Window, "No Checksum File", "Please select a checksum file.")
+
+		return
+	}
 
 	if !t.validateInputs(checksumFile) {
 		return
 	}
-
-	checksumFile = filepath.Clean(checksumFile)
 
 	// Widget reads must complete before the goroutine launches: GTK access off the main thread is UB.
 	algoID := t.cmbTxtAlgorithm.GetActiveID()
@@ -219,7 +214,7 @@ func (t *VerifyTab) onStart() {
 		}
 
 		log.Info().
-			Str("checksum_file", checksumFile).
+			Str("checksum_file", checksumFile.String()).
 			Str("algorithm", cfg.Algorithm.String()).
 			Msg("Starting verification")
 
@@ -242,7 +237,7 @@ func (t *VerifyTab) onStart() {
 					}
 
 					vals[0] = currentIdx
-					vals[1] = r.Result.Path
+					vals[1] = r.Result.Path.String()
 					vals[2] = bytesize.New(float64(r.Result.ReadBytes)).String()
 					vals[3] = r.Result.Status.String()
 					vals[4] = r.Result.ActualHash
@@ -250,7 +245,7 @@ func (t *VerifyTab) onStart() {
 					vals[6] = note
 					vals[7] = r.Result.Status.Color()
 					vals[8] = r.Result.ReadBytes
-					vals[9] = r.Result.FullPath
+					vals[9] = r.Result.FullPath.String()
 					vals[10] = r.Result.Status.Priority()
 
 					if err := t.listStore.InsertWithValues(nil, -1, cols, vals); err != nil {
@@ -422,9 +417,8 @@ func (t *VerifyTab) revealSelectedFile(fullPath string) {
 }
 
 func (t *VerifyTab) onEntryChecksumChanged(updateActiveID bool, onStartFunc func()) {
-	path, _ := t.entryChecksum.GetText()
-	// Resolve on the cleaned path so a trailing separator still locks the extension.
-	path = filepath.Clean(path)
+	rawPath, _ := t.entryChecksum.GetText()
+	path := fs.NewOptionalCleanPath(rawPath).String()
 
 	_, extErr := algorithm.AlgorithmFromExtension(path)
 	foundByExt := extErr == nil

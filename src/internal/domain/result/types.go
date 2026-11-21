@@ -2,7 +2,11 @@
 // shared by the generator, verifier, and discoverer services.
 package result
 
-import "time"
+import (
+	"time"
+
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
+)
 
 // ProgressUpdateInterval is how often the streaming services publish a progress update.
 // 50ms keeps the live counters smooth without flooding the GTK main loop with idle callbacks.
@@ -11,8 +15,8 @@ const ProgressUpdateInterval = 50 * time.Millisecond
 // VerifyResult is one file's verify outcome — emitted as the verifier streams so the
 // GUI can render rows as they complete.
 type VerifyResult struct {
-	Path         string
-	FullPath     string
+	Path         fs.CleanPath
+	FullPath     fs.CleanPath
 	ActualHash   string
 	ExpectedHash string
 	Status       VerifyStatusType
@@ -24,8 +28,8 @@ type VerifyResult struct {
 // GUI can render rows as they complete. Note carries raw informational text (the skip reason),
 // while Err carries a failure only.
 type GenerateResult struct {
-	RelPath   string
-	FullPath  string
+	RelPath   fs.CleanPath
+	FullPath  fs.CleanPath
 	Hash      string
 	ReadBytes int64
 	Err       error
@@ -39,8 +43,8 @@ type GenerateResult struct {
 // Note carries raw informational text (skip reason or action result), while Err carries a
 // failure only.
 type DiscoverResult struct {
-	Path         string
-	RenamedFrom  string
+	Path         fs.CleanPath
+	RenamedFrom  fs.CleanPath
 	ActualHash   string
 	EmbeddedHash string
 	Status       DiscoverStatusType

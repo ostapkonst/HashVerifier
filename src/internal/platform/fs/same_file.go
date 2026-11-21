@@ -33,44 +33,43 @@ func CaseEqualFold(a, b string) bool {
 // and macOS OS convention Foo and foo are treated as the same path.
 // An Abs failure is reported; an EvalSymlinks failure silently falls back to the Abs form,
 // keeping the fallback comparison useful on broken or permission-restricted paths.
-func SameFile(a, b string) (bool, error) {
-	infoA, errA := os.Stat(a)
-	infoB, errB := os.Stat(b)
+func SameFile(a, b CleanPath) (bool, error) {
+	infoA, errA := os.Stat(a.String())
+	infoB, errB := os.Stat(b.String())
 
 	if errA == nil && errB == nil {
 		return os.SameFile(infoA, infoB), nil
 	}
 
-	ra, err := canonicalPath(a)
+	ra, err := canonicalPath(a.String())
 	if err != nil {
-		return false, fmt.Errorf("resolve %s: %w", a, err)
+		return false, fmt.Errorf("resolve %s: %w", a.String(), err)
 	}
 
-	rb, err := canonicalPath(b)
+	rb, err := canonicalPath(b.String())
 	if err != nil {
-		return false, fmt.Errorf("resolve %s: %w", b, err)
+		return false, fmt.Errorf("resolve %s: %w", b.String(), err)
 	}
 
 	return CaseEqualFold(ra, rb), nil
 }
 
-// PathKey returns the canonical key of path: filepath.Clean, then CaseFold under the host OS
+// PathKey returns the comparison key of a CleanPath by applying CaseFold under the host OS
 // convention (folded on Windows and macOS, literal on Linux). It is a cheap path key, not a
 // filesystem identity check; per-volume case sensitivity is not detected. Use SameFile when
 // on-disk identity matters.
-func PathKey(path string) string {
-	return CaseFold(filepath.Clean(path))
+func PathKey(path CleanPath) string {
+	return CaseFold(path.String())
 }
 
-// PathIndex tracks the canonical paths already processed and assigns each of them a stable
-// index in first-seen order. Paths are canonicalized with PathKey (OS-aware resolution of
-// "./", "..", and redundant slashes, plus the host OS case convention); per-volume case
-// sensitivity and symlink aliases are not detected — see SameFile for identity.
+// PathIndex tracks the CleanPath values already processed and assigns each a stable index in
+// first-seen order. Callers pass normalized paths; PathKey adds the host OS case convention.
+// Per-volume case sensitivity and symlink aliases are not detected — see SameFile for identity.
 type PathIndex map[string]int
 
 // Index returns the index assigned to path, allocating the next one when the path is seen
 // for the first time; the bool reports whether the path was new.
-func (p PathIndex) Index(path string) (int, bool) {
+func (p PathIndex) Index(path CleanPath) (int, bool) {
 	key := PathKey(path)
 
 	if idx, ok := p[key]; ok {

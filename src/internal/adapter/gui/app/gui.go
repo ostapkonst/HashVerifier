@@ -152,22 +152,22 @@ func (a *App) fillTabAndSwitch(path string) {
 	switch pathType {
 	case PathTypeDirectory:
 		if err := a.generateTab.Fill(resolvedPath); err != nil {
-			log.Warn().Err(err).Str("path", resolvedPath).Msg("Failed to fill Generate tab")
+			log.Warn().Err(err).Str("path", resolvedPath.String()).Msg("Failed to fill Generate tab")
 		}
 
 		a.tabManager.ApplySelectedPage(a.tabManager.GetTabNumberByName("generate"))
 		a.generateTab.FocusMainAction()
 	case PathTypeFile:
-		if _, err := algorithm.ResolveAlgorithmFromFile(resolvedPath); err == nil {
+		if _, err := algorithm.ResolveAlgorithmFromFile(resolvedPath.String()); err == nil {
 			if err := a.verifyTab.Fill(resolvedPath); err != nil {
-				log.Warn().Err(err).Str("path", resolvedPath).Msg("Failed to fill Verify tab")
+				log.Warn().Err(err).Str("path", resolvedPath.String()).Msg("Failed to fill Verify tab")
 			}
 
 			a.tabManager.ApplySelectedPage(a.tabManager.GetTabNumberByName("verify"))
 			a.verifyTab.FocusMainAction()
 		} else {
 			if err := a.hashTab.Fill(resolvedPath); err != nil {
-				log.Warn().Err(err).Str("path", resolvedPath).Msg("Failed to fill Hash tab")
+				log.Warn().Err(err).Str("path", resolvedPath.String()).Msg("Failed to fill Hash tab")
 			}
 
 			a.tabManager.ApplySelectedPage(a.tabManager.GetTabNumberByName("hash"))

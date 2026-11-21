@@ -13,6 +13,7 @@ import (
 
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
 	"github.com/ostapkonst/HashVerifier/internal/domain/result"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // HashBufferSize is the per-Read chunk size for streaming a file through the hasher.
@@ -41,7 +42,7 @@ var ErrNotARegularFile = errors.New("not a regular file")
 // progress state, so a single instance can hash repeatedly.
 type HashCalculator struct {
 	algoType       algorithm.Algorithm
-	path           string
+	path           fs.CleanPath
 	fileSize       int64
 	readBytes      atomic.Int64
 	readAllContent atomic.Bool
@@ -50,7 +51,7 @@ type HashCalculator struct {
 
 // NewHashCalculator wires a single-algorithm streamer to path; speedTracker must be non-nil (nil panics on
 // the first read) and receives per-read byte counts for throughput display.
-func NewHashCalculator(path string, algoType algorithm.Algorithm, speedTracker *result.SpeedTracker) *HashCalculator {
+func NewHashCalculator(path fs.CleanPath, algoType algorithm.Algorithm, speedTracker *result.SpeedTracker) *HashCalculator {
 	return &HashCalculator{
 		algoType:       algoType,
 		path:           path,
@@ -124,7 +125,7 @@ func (c *HashCalculator) Calculate(ctx context.Context) (result HashResult, err 
 	select {
 	case <-ctx.Done():
 		canceled = true
-		return result, fmt.Errorf("hash %s: %w", c.path, ctx.Err())
+		return result, fmt.Errorf("hash %s: %w", c.path.String(), ctx.Err())
 	default:
 	}
 
@@ -134,14 +135,14 @@ func (c *HashCalculator) Calculate(ctx context.Context) (result HashResult, err 
 		return result, err
 	}
 
-	f, err := os.Open(c.path)
+	f, err := os.Open(c.path.String())
 	if err != nil {
 		// fs.PathError already embeds the op ("open") and path; another prefix would double them.
 		return result, err
 	}
 	defer func() {
 		if cerr := f.Close(); cerr != nil {
-			err = errors.Join(err, fmt.Errorf("close %s: %w", c.path, cerr))
+			err = errors.Join(err, fmt.Errorf("close %s: %w", c.path.String(), cerr))
 		}
 	}()
 
@@ -152,7 +153,7 @@ func (c *HashCalculator) Calculate(ctx context.Context) (result HashResult, err 
 		select {
 		case <-ctx.Done():
 			canceled = true
-			return result, fmt.Errorf("hash %s: %w", c.path, ctx.Err())
+			return result, fmt.Errorf("hash %s: %w", c.path.String(), ctx.Err())
 		default:
 		}
 
@@ -163,7 +164,7 @@ func (c *HashCalculator) Calculate(ctx context.Context) (result HashResult, err 
 			c.speedTracker.AddBytes(int64(n))
 
 			if _, werr := h.Write(buf[:n]); werr != nil {
-				return result, fmt.Errorf("write %s: %w", c.path, werr)
+				return result, fmt.Errorf("write %s: %w", c.path.String(), werr)
 			}
 		}
 
@@ -186,22 +187,22 @@ func (c *HashCalculator) Calculate(ctx context.Context) (result HashResult, err 
 
 // ensureRegularFile refuses non-regular paths (FIFOs, sockets, devices): their open/read can block forever
 // and cannot be interrupted by context cancellation, freezing every hashing flow (generate, verify, hash, discover).
-func ensureRegularFile(path string) error {
-	info, err := os.Stat(path)
+func ensureRegularFile(path fs.CleanPath) error {
+	info, err := os.Stat(path.String())
 	if err != nil {
 		// fs.PathError/LinkError already embed the op ("stat") and path; another prefix would double them.
 		return err
 	}
 
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("hash %s: %w", path, ErrNotARegularFile)
+		return fmt.Errorf("hash %s: %w", path.String(), ErrNotARegularFile)
 	}
 
 	return nil
 }
 
-func calculateFileSize(path string) int64 {
-	fi, err := os.Stat(path)
+func calculateFileSize(path fs.CleanPath) int64 {
+	fi, err := os.Stat(path.String())
 	if err != nil {
 		return 0
 	}

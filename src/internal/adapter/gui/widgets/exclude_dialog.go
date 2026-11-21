@@ -29,8 +29,8 @@ type ExcludeDialog struct {
 	treeView        *gtk.TreeView
 	store           *gtk.ListStore
 	okButton        *gtk.Button
-	inputDir        string
-	outputFile      string
+	inputDir        fs.CleanPath
+	outputFile      fs.CleanPath
 	skipHidden      bool
 	lastClickedPath *gtk.TreePath
 }
@@ -40,7 +40,7 @@ type ExcludeDialog struct {
 // Panics on GTK widget construction failures (fail-fast pattern, consistent with gtk_getters); an error
 // is returned when the source directory cannot be listed, since that is a recoverable user-data failure
 // and must not abort the whole application.
-func NewExcludeDialog(parent *gtk.Window, title, inputDir, outputFile string, existing []exclude.Rule, skipHidden bool, width, height int) (*ExcludeDialog, error) {
+func NewExcludeDialog(parent *gtk.Window, title string, inputDir, outputFile fs.CleanPath, existing []exclude.Rule, skipHidden bool, width, height int) (*ExcludeDialog, error) {
 	dialog, err := gtk.DialogNewWithButtons(
 		title,
 		parent,
@@ -224,37 +224,37 @@ func (d *ExcludeDialog) setupColumns(treeView *gtk.TreeView) {
 }
 
 func (d *ExcludeDialog) buildList(existing []exclude.Rule) error {
-	entries, err := os.ReadDir(d.inputDir)
+	entries, err := os.ReadDir(d.inputDir.String())
 	if err != nil {
-		return fmt.Errorf("read source directory %s: %w", d.inputDir, err)
+		return fmt.Errorf("read source directory %s: %w", d.inputDir.String(), err)
 	}
 
-	sortDirEntriesByDirFirst(d.inputDir, entries)
+	sortDirEntriesByDirFirst(d.inputDir.String(), entries)
 
 	var hiddenChecker *fs.HiddenChecker
 	if d.skipHidden {
-		hiddenChecker = fs.NewHiddenChecker(d.inputDir)
+		hiddenChecker = fs.NewHiddenChecker(d.inputDir.String())
 	}
 
 	for _, entry := range entries {
-		fullPath := filepath.Join(d.inputDir, entry.Name())
+		fullPath := fs.CleanPathFromTrusted(filepath.Join(d.inputDir.String(), entry.Name()))
 
 		if hiddenChecker.IsHidden(entry.Name()) {
 			continue
 		}
 
-		// outputFile may be empty when the caller hasn't picked a target yet; the guard avoids
-		// comparing against the process CWD, which is what filepath.Abs("") yields.
-		if d.outputFile != "" {
+		// outputFile is the zero CleanPath when the caller has not picked a target yet; the
+		// guard avoids comparing against the process CWD.
+		if !d.outputFile.IsZero() {
 			isOutput, err := fs.SameFile(fullPath, d.outputFile)
 			if err != nil {
-				log.Warn().Err(err).Str("path", fullPath).Msg("SameFile failed; entry shown to user")
+				log.Warn().Err(err).Str("path", fullPath.String()).Msg("SameFile failed; entry shown to user")
 			} else if isOutput {
 				continue
 			}
 		}
 
-		isDir := entryIsDir(d.inputDir, entry)
+		isDir := entryIsDir(d.inputDir.String(), entry)
 
 		// The Rule is just the entry's name — the matcher treats "build" the same as "build/"
 		// because one path component cannot be both a file and a directory on any supported FS.

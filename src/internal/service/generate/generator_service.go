@@ -19,8 +19,8 @@ import (
 
 // GenerateConfig is the input for the blocking GenerateChecksums; the streaming path has its own GenerateStreamingConfig.
 type GenerateConfig struct {
-	InputDir            string
-	OutputFile          string
+	InputDir            fs.CleanPath
+	OutputFile          fs.CleanPath
 	Algorithm           algorithm.Algorithm
 	DirPrefix           string
 	FollowSymbolicLinks bool
@@ -106,15 +106,15 @@ func formatStatsFooter(stats result.GeneratorStats, runErr error) string {
 }
 
 // ValidateInputDir rejects paths that do not exist or are not directories, before the walk begins.
-func ValidateInputDir(path string) error {
-	fileInfo, err := os.Stat(path)
+func ValidateInputDir(path fs.CleanPath) error {
+	fileInfo, err := os.Stat(path.String())
 	if err != nil {
 		// fs.PathError already embeds the op ("stat") and path; another prefix would double them.
 		return err
 	}
 
 	if !fileInfo.IsDir() {
-		return fmt.Errorf("input path is not a directory: %s", path)
+		return fmt.Errorf("input path is not a directory: %s", path.String())
 	}
 
 	return nil
@@ -123,7 +123,7 @@ func ValidateInputDir(path string) error {
 // ValidateOutputFile rejects an existing path that is not safe to write to
 // (directory, FIFO, socket, device node, broken symlink, or a symlink to any of those).
 // A missing path is OK and will be created by os.Create later.
-func ValidateOutputFile(path string) error {
+func ValidateOutputFile(path fs.CleanPath) error {
 	return fs.ShouldOverwrite(path, true)
 }
 
@@ -143,7 +143,7 @@ func GenerateChecksums(ctx context.Context, cfg GenerateConfig) (GenerateResultS
 		return GenerateResultStats{}, algorithm.ErrAlgorithmNotSpecified
 	}
 
-	f, err := os.Create(cfg.OutputFile)
+	f, err := os.Create(cfg.OutputFile.String())
 	if err != nil {
 		return GenerateResultStats{}, fmt.Errorf("failed to create checksum file: %w", err)
 	}
@@ -174,7 +174,7 @@ func GenerateChecksums(ctx context.Context, cfg GenerateConfig) (GenerateResultS
 
 	for res := range generator.Results() {
 		if res.Status != result.GenSkipped {
-			line := walk.FormatLine(res.RelPath, res.Hash, cfg.Algorithm)
+			line := walk.FormatLine(res.RelPath.String(), res.Hash, cfg.Algorithm)
 
 			if _, err = bw.WriteString(line + eol.PlatformEOL); err != nil {
 				hasError = fmt.Errorf("failed to write line: %w", err)

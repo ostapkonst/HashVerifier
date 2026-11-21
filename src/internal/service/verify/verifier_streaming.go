@@ -8,6 +8,7 @@ import (
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
 	"github.com/ostapkonst/HashVerifier/internal/domain/result"
 	"github.com/ostapkonst/HashVerifier/internal/platform/crash"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // VerifyStreamingResult is one streaming item: a per-file result, a progress tick, or a terminal error.
@@ -23,7 +24,7 @@ type VerifyStreamingResult struct {
 // VerifyStreamingConfig feeds the streaming variant; OnFileVerified is absent because
 // consumers subscribe via the channel.
 type VerifyStreamingConfig struct {
-	ChecksumFile string
+	ChecksumFile fs.CleanPath
 	Algorithm    algorithm.Algorithm
 }
 

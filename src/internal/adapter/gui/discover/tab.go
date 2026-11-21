@@ -70,8 +70,8 @@ func NewDiscoverTab(ctx context.Context, builder *gtk.Builder, window *gtk.Windo
 }
 
 // sourcePaths returns the paths of every selected source, in list order.
-func (t *DiscoverTab) sourcePaths() []string {
-	paths := make([]string, 0, len(t.sources))
+func (t *DiscoverTab) sourcePaths() []fs.CleanPath {
+	paths := make([]fs.CleanPath, 0, len(t.sources))
 
 	for _, src := range t.sources {
 		paths = append(paths, src.Path)
@@ -82,7 +82,7 @@ func (t *DiscoverTab) sourcePaths() []string {
 
 // syncRenamedSource retargets an explicit file source after the run renamed it, so the next
 // run does not reject the old path as unavailable.
-func (t *DiscoverTab) syncRenamedSource(oldPath, newPath string) {
+func (t *DiscoverTab) syncRenamedSource(oldPath, newPath fs.CleanPath) {
 	key := fs.PathKey(oldPath)
 
 	for i := range t.sources {
@@ -171,7 +171,7 @@ func (t *DiscoverTab) onStart() {
 
 // confirmRenameAction asks before a run whose option combination can rename files; no sources means
 // nothing to scan, and combinations that never rename skip the prompt.
-func (t *DiscoverTab) confirmRenameAction(sources []string) bool {
+func (t *DiscoverTab) confirmRenameAction(sources []fs.CleanPath) bool {
 	if len(sources) == 0 || !scan.RenamesFiles(t.action, t.filesToScan) {
 		return true
 	}
@@ -245,7 +245,7 @@ func (t *DiscoverTab) runDiscovery() {
 		}
 
 		log.Info().
-			Strs("sources", cfg.Sources).
+			Strs("sources", fs.PathStrings(cfg.Sources)).
 			Bool("follow_symbolic_links", cfg.FollowSymbolicLinks).
 			Bool("skip_hidden", cfg.SkipHidden).
 			Str("files_to_scan", string(cfg.FilesToScan)).
@@ -266,7 +266,7 @@ func (t *DiscoverTab) runDiscovery() {
 					r := items[i]
 					currentIdx += 1
 
-					if r.Result.RenamedFrom != "" {
+					if !r.Result.RenamedFrom.IsZero() {
 						t.syncRenamedSource(r.Result.RenamedFrom, r.Result.Path)
 					}
 
@@ -278,7 +278,7 @@ func (t *DiscoverTab) runDiscovery() {
 					}
 
 					vals[0] = currentIdx
-					vals[1] = r.Result.Path
+					vals[1] = r.Result.Path.String()
 					vals[2] = bytesize.New(float64(r.Result.ReadBytes)).String()
 					vals[3] = r.Result.Status.String()
 					vals[4] = r.Result.ActualHash
@@ -349,7 +349,7 @@ func (t *DiscoverTab) runDiscovery() {
 	})
 }
 
-func (t *DiscoverTab) validateInputs(sources []string) bool {
+func (t *DiscoverTab) validateInputs(sources []fs.CleanPath) bool {
 	if err := discover.ValidateSources(sources); err != nil {
 		widgets.ShowError(t.Window, "Invalid Source Path",
 			fmt.Sprintf("Selected sources are unavailable:\n%s", err))

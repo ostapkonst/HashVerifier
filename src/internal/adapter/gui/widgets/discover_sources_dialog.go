@@ -31,7 +31,7 @@ const (
 
 // DiscoverSource is a file or directory selected for discovery scanning.
 type DiscoverSource struct {
-	Path  string
+	Path  fs.CleanPath
 	IsDir bool
 }
 
@@ -426,7 +426,7 @@ func NewDiscoverSourcesDialog(parent *gtk.Window, title string, current Discover
 	d.okButton = button
 
 	for _, src := range current.Sources {
-		d.appendRow(src.Path, src.IsDir)
+		d.appendRow(src.Path.String(), src.IsDir)
 	}
 
 	d.dropTarget = NewDropTarget(dialog, d.onPathsDropped)
@@ -531,7 +531,12 @@ func (d *DiscoverSourcesDialog) setupColumns(treeView *gtk.TreeView) {
 }
 
 func (d *DiscoverSourcesDialog) appendRow(path string, isDir bool) {
-	if path == "" || d.hasPath(path) {
+	cleanPath, err := fs.NewCleanPath(path)
+	if err != nil {
+		return
+	}
+
+	if d.hasPath(cleanPath) {
 		return
 	}
 
@@ -546,20 +551,20 @@ func (d *DiscoverSourcesDialog) appendRow(path string, isDir bool) {
 		MustWidget("ListStore", "DiscoverSourcesDialog.appendRow:icon", err)
 	}
 
-	if err := d.store.SetValue(iter, discoverColPath, path); err != nil {
+	if err := d.store.SetValue(iter, discoverColPath, cleanPath.String()); err != nil {
 		MustWidget("ListStore", "DiscoverSourcesDialog.appendRow:path", err)
 	}
 
 	d.updateUI()
 }
 
-func (d *DiscoverSourcesDialog) hasPath(path string) bool {
+func (d *DiscoverSourcesDialog) hasPath(path fs.CleanPath) bool {
 	key := fs.PathKey(path)
 
 	iter, ok := d.store.GetIterFirst()
 	for ok {
 		existing, valid := ListStoreString(d.store, iter, discoverColPath)
-		if valid && fs.PathKey(existing) == key {
+		if valid && fs.PathKey(fs.CleanPathFromTrusted(existing)) == key {
 			return true
 		}
 
@@ -712,7 +717,7 @@ func (d *DiscoverSourcesDialog) collectSources() []DiscoverSource {
 			MustWidget("ListStore", "DiscoverSourcesDialog.collectSources:path", fmt.Errorf("invalid string at column %d", discoverColPath))
 		}
 
-		sources = append(sources, DiscoverSource{Path: path, IsDir: isDirPath(path)})
+		sources = append(sources, DiscoverSource{Path: fs.CleanPathFromTrusted(path), IsDir: isDirPath(path)})
 
 		ok = d.store.IterNext(iter)
 	}

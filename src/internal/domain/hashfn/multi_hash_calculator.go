@@ -12,6 +12,7 @@ import (
 
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
 	"github.com/ostapkonst/HashVerifier/internal/domain/result"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // MultiHashResult holds per-algorithm hex digests after one streaming pass.
@@ -23,7 +24,7 @@ type MultiHashResult struct {
 // each Calculate call resets its progress state, so a single instance can hash repeatedly.
 type MultiHashCalculator struct {
 	algorithms     []algorithm.Algorithm
-	path           string
+	path           fs.CleanPath
 	fileSize       int64
 	readBytes      atomic.Int64
 	readAllContent atomic.Bool
@@ -32,7 +33,7 @@ type MultiHashCalculator struct {
 
 // NewMultiHashCalculator wires the calculator to path and algorithms; speedTracker must be non-nil (nil
 // panics on the first read) and receives per-read byte counts for throughput display.
-func NewMultiHashCalculator(path string, algorithms []algorithm.Algorithm, speedTracker *result.SpeedTracker) *MultiHashCalculator {
+func NewMultiHashCalculator(path fs.CleanPath, algorithms []algorithm.Algorithm, speedTracker *result.SpeedTracker) *MultiHashCalculator {
 	return &MultiHashCalculator{
 		algorithms:     algorithms,
 		path:           path,
@@ -84,7 +85,7 @@ func (c *MultiHashCalculator) Calculate(ctx context.Context) (result MultiHashRe
 	select {
 	case <-ctx.Done():
 		canceled = true
-		return result, fmt.Errorf("hash %s: %w", c.path, ctx.Err())
+		return result, fmt.Errorf("hash %s: %w", c.path.String(), ctx.Err())
 	default:
 	}
 
@@ -98,7 +99,7 @@ func (c *MultiHashCalculator) Calculate(ctx context.Context) (result MultiHashRe
 		return result, err
 	}
 
-	f, err := os.Open(c.path)
+	f, err := os.Open(c.path.String())
 	if err != nil {
 		// fs.PathError already embeds the op ("open") and path; another prefix would double them.
 		return result, err
@@ -106,7 +107,7 @@ func (c *MultiHashCalculator) Calculate(ctx context.Context) (result MultiHashRe
 
 	defer func() {
 		if cerr := f.Close(); cerr != nil {
-			err = errors.Join(err, fmt.Errorf("close %s: %w", c.path, cerr))
+			err = errors.Join(err, fmt.Errorf("close %s: %w", c.path.String(), cerr))
 		}
 	}()
 
@@ -121,7 +122,7 @@ func (c *MultiHashCalculator) Calculate(ctx context.Context) (result MultiHashRe
 		select {
 		case <-ctx.Done():
 			canceled = true
-			return result, fmt.Errorf("hash %s: %w", c.path, ctx.Err())
+			return result, fmt.Errorf("hash %s: %w", c.path.String(), ctx.Err())
 		default:
 		}
 
@@ -133,7 +134,7 @@ func (c *MultiHashCalculator) Calculate(ctx context.Context) (result MultiHashRe
 
 			for _, h := range hashers {
 				if _, werr := h.Write(buf[:n]); werr != nil {
-					return result, fmt.Errorf("write %s: %w", c.path, werr)
+					return result, fmt.Errorf("write %s: %w", c.path.String(), werr)
 				}
 			}
 		}

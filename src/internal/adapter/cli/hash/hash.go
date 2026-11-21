@@ -23,7 +23,10 @@ import (
 )
 
 func execHash(ctx context.Context, cmd *cobra.Command, args []string) error {
-	filePath := filepath.Clean(args[0])
+	filePath, err := fs.NewCleanPath(args[0])
+	if err != nil {
+		return &base.ExitError{Code: 1, Err: err}
+	}
 
 	cfgSettings, err := base.LoadAndLog(cmd)
 	if err != nil {
@@ -56,7 +59,7 @@ func execHash(ctx context.Context, cmd *cobra.Command, args []string) error {
 	}
 
 	log.Info().
-		Str("file", filePath).
+		Str("file", filePath.String()).
 		Strs("algorithms", algoStrings).
 		Msg("Starting hashing")
 
@@ -80,15 +83,18 @@ func execHash(ctx context.Context, cmd *cobra.Command, args []string) error {
 	}
 
 	log.Info().
-		Str("file", filePath).
+		Str("file", filePath.String()).
 		Int("algorithms", len(result.Hashes)).
 		Msg("Hashing completed")
 
 	if len(exports) > 0 {
 		seen := make(fs.PathIndex)
 
-		for _, path := range exports {
-			path = filepath.Clean(path)
+		for _, rawPath := range exports {
+			path, err := fs.NewCleanPath(rawPath)
+			if err != nil {
+				return &base.ExitError{Code: 1, Err: err}
+			}
 
 			if _, isNew := seen.Index(path); !isNew {
 				continue
@@ -103,10 +109,10 @@ func execHash(ctx context.Context, cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func writeChecksumLine(result servicehash.HashResult, sourcePath, outputPath string, force bool) error {
-	algo, err := algorithm.AlgorithmFromExtension(outputPath)
+func writeChecksumLine(result servicehash.HashResult, sourcePath, outputPath fs.CleanPath, force bool) error {
+	algo, err := algorithm.AlgorithmFromExtension(outputPath.String())
 	if err != nil {
-		return fmt.Errorf("cannot determine algorithm from extension of %s: %w", outputPath, err)
+		return fmt.Errorf("cannot determine algorithm from extension of %s: %w", outputPath.String(), err)
 	}
 
 	hashStr, ok := result.Hashes[algo]
@@ -114,7 +120,7 @@ func writeChecksumLine(result servicehash.HashResult, sourcePath, outputPath str
 		return fmt.Errorf("algorithm %s not calculated; add it to --algorithms", algo.String())
 	}
 
-	relPath := filepath.Base(sourcePath)
+	relPath := filepath.Base(sourcePath.String())
 
 	// The hash of any file is computable; only writing it into a checksum line that a parser
 	// cannot recover (SFV ';' comment / eaten trailing space) is refused, here at export time.
@@ -127,7 +133,7 @@ func writeChecksumLine(result servicehash.HashResult, sourcePath, outputPath str
 	if same, err := fs.SameFile(sourcePath, outputPath); err != nil {
 		return fmt.Errorf("cannot compare source and output: %w", err)
 	} else if same {
-		return fmt.Errorf("refusing to overwrite source file: %s", outputPath)
+		return fmt.Errorf("refusing to overwrite source file: %s", outputPath.String())
 	}
 
 	if err := fs.ShouldOverwrite(outputPath, force); err != nil {
@@ -135,12 +141,12 @@ func writeChecksumLine(result servicehash.HashResult, sourcePath, outputPath str
 	}
 
 	line := walk.FormatLine(relPath, hashStr, algo)
-	if err := os.WriteFile(outputPath, []byte(appmeta.FormatExportedFile(line)), 0o644); err != nil {
+	if err := os.WriteFile(outputPath.String(), []byte(appmeta.FormatExportedFile(line)), 0o644); err != nil {
 		return fmt.Errorf("failed to write file: %w", err)
 	}
 
 	log.Info().
-		Str("file", outputPath).
+		Str("file", outputPath.String()).
 		Str("algorithm", algo.String()).
 		Str("hash", hashStr).
 		Msg("Hash exported to checksum file")

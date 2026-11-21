@@ -16,6 +16,7 @@ import (
 	"github.com/dimchansky/utfbom"
 
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 var (
@@ -28,21 +29,21 @@ var (
 
 // CheckSumLine is one parsed entry: a rel-path paired with its hex digest.
 type CheckSumLine struct {
-	RelPath string
+	RelPath fs.CleanPath
 	Hash    string
 }
 
 // ParseCheckSum reads the checksum file and returns its entries. Honors ctx cancellation.
 // Returned paths are normalized (backslashes mapped to '/', then filepath.Clean), so a checksum
 // file written on Windows resolves on any host.
-func ParseCheckSum(ctx context.Context, filename string, algoType algorithm.Algorithm) (lines []CheckSumLine, err error) {
+func ParseCheckSum(ctx context.Context, filename fs.CleanPath, algoType algorithm.Algorithm) (lines []CheckSumLine, err error) {
 	select {
 	case <-ctx.Done():
-		return nil, fmt.Errorf("parse %s: %w", filename, ctx.Err())
+		return nil, fmt.Errorf("parse %s: %w", filename.String(), ctx.Err())
 	default:
 	}
 
-	f, err := os.Open(filename)
+	f, err := os.Open(filename.String())
 	if err != nil {
 		// fs.PathError already embeds the op ("open") and path; another prefix would double them.
 		return nil, err
@@ -50,7 +51,7 @@ func ParseCheckSum(ctx context.Context, filename string, algoType algorithm.Algo
 
 	defer func() {
 		if cerr := f.Close(); cerr != nil {
-			err = errors.Join(err, fmt.Errorf("close %s: %w", filename, cerr))
+			err = errors.Join(err, fmt.Errorf("close %s: %w", filename.String(), cerr))
 		}
 	}()
 
@@ -60,7 +61,7 @@ func ParseCheckSum(ctx context.Context, filename string, algoType algorithm.Algo
 	for scanner.Scan() {
 		select {
 		case <-ctx.Done():
-			return nil, fmt.Errorf("scan %s: %w", filename, ctx.Err())
+			return nil, fmt.Errorf("scan %s: %w", filename.String(), ctx.Err())
 		default:
 		}
 
@@ -108,43 +109,43 @@ func ParseCheckSum(ctx context.Context, filename string, algoType algorithm.Algo
 	return lines, nil
 }
 
-func parseLine(line string, algoType algorithm.Algorithm) (relPath, expectedHash string, err error) {
+func parseLine(line string, algoType algorithm.Algorithm) (relPath fs.CleanPath, expectedHash string, err error) {
 	format := algorithm.FormatFromAlgorithm(algoType)
 
 	switch format {
 	case algorithm.FormatHashFirst:
 		matches := hashFirstRe.FindStringSubmatch(line)
 		if len(matches) != 3 {
-			return "", "", fmt.Errorf("invalid hash-first line: %q", line)
+			return fs.CleanPath{}, "", fmt.Errorf("invalid hash-first line: %q", line)
 		}
 
 		expectedHash = matches[1]
-		relPath = matches[2]
+		relPath = fs.CleanPathFromTrusted(matches[2])
 	case algorithm.FormatPathFirst:
 		matches := sfvRe.FindStringSubmatch(line)
 		if len(matches) != 3 {
-			return "", "", fmt.Errorf("invalid SFV line: %q", line)
+			return fs.CleanPath{}, "", fmt.Errorf("invalid SFV line: %q", line)
 		}
 
-		relPath = matches[1]
+		relPath = fs.CleanPathFromTrusted(matches[1])
 		expectedHash = matches[2]
 	default:
-		return "", "", ErrUnknownFormat
+		return fs.CleanPath{}, "", ErrUnknownFormat
 	}
 
 	if !algorithm.IsValidHashLength(expectedHash, algoType) {
-		return "", "", fmt.Errorf("invalid hash length %d for %s", len(expectedHash), algoType.String())
+		return fs.CleanPath{}, "", fmt.Errorf("invalid hash length %d for %s", len(expectedHash), algoType.String())
 	}
 
-	return fixPathSeparator(relPath), expectedHash, nil
+	return fixPathSeparator(relPath.String()), expectedHash, nil
 }
 
-func fixPathSeparator(p string) string {
+func fixPathSeparator(p string) fs.CleanPath {
 	if p == "" {
-		return ""
+		return fs.CleanPath{}
 	}
 
 	p = strings.ReplaceAll(p, `\`, "/")
 
-	return filepath.Clean(p)
+	return fs.CleanPathFromTrusted(filepath.Clean(p))
 }

@@ -15,6 +15,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 	"github.com/ostapkonst/HashVerifier/internal/platform/shutdown"
 )
 
@@ -36,8 +37,10 @@ func Install(h func(string)) {
 
 //export goOpenFile
 func goOpenFile(cpath *C.char, count C.int) {
-	path := C.GoString(cpath)
-	if path == "" {
+	rawPath := C.GoString(cpath)
+
+	path, err := fs.NewCleanPath(rawPath)
+	if err != nil {
 		return
 	}
 
@@ -46,15 +49,15 @@ func goOpenFile(cpath *C.char, count C.int) {
 	handlerMu.RUnlock()
 
 	if h == nil {
-		log.Warn().Str("path", path).Msg("Open-documents event arrived before the handler was installed, dropping")
+		log.Warn().Str("path", path.String()).Msg("Open-documents event arrived before the handler was installed, dropping")
 		return
 	}
 
 	if count > 1 {
-		log.Warn().Str("path", path).Int("total", int(count)).Msg("Open action carried multiple files, opening only the first")
+		log.Warn().Str("path", path.String()).Int("total", int(count)).Msg("Open action carried multiple files, opening only the first")
 	}
 
-	h(path)
+	h(path.String())
 }
 
 // goRequestQuit routes AppKit quit requests (Cmd+Q, scripted quit) through the shared

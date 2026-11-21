@@ -34,14 +34,14 @@ var ErrOutputIsDirectory = errors.New("output path is a directory")
 // If the path does not exist, the function returns nil so callers can create the
 // file fresh. With force=false, an existing regular file returns ErrRefuseOverwrite;
 // with force=true, the overwrite is allowed.
-func ShouldOverwrite(path string, force bool) error {
-	info, err := os.Stat(path)
+func ShouldOverwrite(path CleanPath, force bool) error {
+	info, err := os.Stat(path.String())
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			// Stat follows symlinks and surfaces ENOENT for missing targets; Lstat distinguishes
 			// a genuine miss from a broken symlink, and only the broken-symlink case is unsafe.
-			if linfo, lerr := os.Lstat(path); lerr == nil && linfo.Mode()&os.ModeSymlink != 0 {
-				return fmt.Errorf("%w: %s", ErrInvalidOutputPath, path)
+			if linfo, lerr := os.Lstat(path.String()); lerr == nil && linfo.Mode()&os.ModeSymlink != 0 {
+				return fmt.Errorf("%w: %s", ErrInvalidOutputPath, path.String())
 			}
 
 			return nil
@@ -52,15 +52,15 @@ func ShouldOverwrite(path string, force bool) error {
 	}
 
 	if info.IsDir() {
-		return fmt.Errorf("%w: %s", ErrOutputIsDirectory, path)
+		return fmt.Errorf("%w: %s", ErrOutputIsDirectory, path.String())
 	}
 
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("%w: %s", ErrInvalidOutputPath, path)
+		return fmt.Errorf("%w: %s", ErrInvalidOutputPath, path.String())
 	}
 
 	if !force {
-		return fmt.Errorf("%w: %s", ErrRefuseOverwrite, path)
+		return fmt.Errorf("%w: %s", ErrRefuseOverwrite, path.String())
 	}
 
 	return nil

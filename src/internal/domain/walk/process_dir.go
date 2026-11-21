@@ -16,14 +16,14 @@ import (
 
 // SkippedEntry pairs a path WalkDir had to skip with the underlying error (permission, not-exist, etc.).
 type SkippedEntry struct {
-	Path string
+	Path fs.CleanPath
 	Err  error
 }
 
 // WalkResult is what WalkDir returns: the files it could list and the entries it had to skip
 // because of permission or not-exist errors (other errors halt the walk and surface as err).
 type WalkResult struct {
-	Files   []string
+	Files   []fs.CleanPath
 	Skipped []SkippedEntry
 }
 
@@ -32,18 +32,18 @@ type WalkResult struct {
 // false, symlink entries are excluded entirely. sortPaths=false lets godirwalk yield files in its native
 // (faster) order; broken symlinks are passed through for per-file hashing-guard classification. Other errors
 // halt the walk and surface as err.
-func WalkDir(ctx context.Context, path string, followSymbolicLinks, sortPaths bool) (WalkResult, error) {
+func WalkDir(ctx context.Context, path fs.CleanPath, followSymbolicLinks, sortPaths bool) (WalkResult, error) {
 	var result WalkResult
 
 	// godirwalk Lstats the root when followSymbolicLinks is false (walk.go:227-238), so a symlinked root
 	// would be rejected as "cannot Walk non-directory". Resolve the root, walk it, then re-prefix the
 	// user-given root segment back onto entries so checksum paths keep the name the user provided.
-	root, err := filepath.EvalSymlinks(path)
+	root, err := filepath.EvalSymlinks(path.String())
 	if err != nil {
-		return WalkResult{}, fmt.Errorf("resolve root %s: %w", path, err)
+		return WalkResult{}, fmt.Errorf("resolve root %s: %w", path.String(), err)
 	}
 
-	reRootEntries := root != path
+	reRootEntries := root != path.String()
 
 	err = godirwalk.Walk(root, &godirwalk.Options{
 		FollowSymbolicLinks: followSymbolicLinks,
@@ -65,7 +65,7 @@ func WalkDir(ctx context.Context, path string, followSymbolicLinks, sortPaths bo
 				return nil
 			}
 
-			result.Files = append(result.Files, path)
+			result.Files = append(result.Files, fs.CleanPathFromTrusted(path))
 
 			return nil
 		},
@@ -78,7 +78,7 @@ func WalkDir(ctx context.Context, path string, followSymbolicLinks, sortPaths bo
 			}
 
 			if errors.Is(err, os.ErrPermission) || errors.Is(err, os.ErrNotExist) {
-				result.Skipped = append(result.Skipped, SkippedEntry{Path: p, Err: err})
+				result.Skipped = append(result.Skipped, SkippedEntry{Path: fs.CleanPathFromTrusted(p), Err: err})
 				return godirwalk.SkipNode
 			}
 
@@ -88,12 +88,12 @@ func WalkDir(ctx context.Context, path string, followSymbolicLinks, sortPaths bo
 
 	select {
 	case <-ctx.Done():
-		return WalkResult{}, fmt.Errorf("walk %s: %w", path, ctx.Err())
+		return WalkResult{}, fmt.Errorf("walk %s: %w", path.String(), ctx.Err())
 	default:
 	}
 
 	if err != nil {
-		return WalkResult{}, fmt.Errorf("walk %s: %w", path, err)
+		return WalkResult{}, fmt.Errorf("walk %s: %w", path.String(), err)
 	}
 
 	if reRootEntries {
@@ -105,10 +105,10 @@ func WalkDir(ctx context.Context, path string, followSymbolicLinks, sortPaths bo
 }
 
 // reRootPaths replaces the resolved root segment with the user-given one so entries keep the provided root's name.
-func reRootPaths(paths []string, resolvedRoot, originalRoot string) []string {
+func reRootPaths(paths []fs.CleanPath, resolvedRoot string, originalRoot fs.CleanPath) []fs.CleanPath {
 	for i, p := range paths {
-		if rel, err := filepath.Rel(resolvedRoot, p); err == nil {
-			paths[i] = filepath.Join(originalRoot, rel)
+		if rel, err := filepath.Rel(resolvedRoot, p.String()); err == nil {
+			paths[i] = fs.CleanPathFromTrusted(filepath.Join(originalRoot.String(), rel))
 		}
 	}
 
@@ -116,10 +116,10 @@ func reRootPaths(paths []string, resolvedRoot, originalRoot string) []string {
 }
 
 // reRootSkipped applies the same root-name substitution to walk-skipped entries so warnings match checksum entry naming.
-func reRootSkipped(skipped []SkippedEntry, resolvedRoot, originalRoot string) []SkippedEntry {
+func reRootSkipped(skipped []SkippedEntry, resolvedRoot string, originalRoot fs.CleanPath) []SkippedEntry {
 	for i := range skipped {
-		if rel, err := filepath.Rel(resolvedRoot, skipped[i].Path); err == nil {
-			skipped[i].Path = filepath.Join(originalRoot, rel)
+		if rel, err := filepath.Rel(resolvedRoot, skipped[i].Path.String()); err == nil {
+			skipped[i].Path = fs.CleanPathFromTrusted(filepath.Join(originalRoot.String(), rel))
 		}
 	}
 
@@ -140,7 +140,7 @@ func symlinkCallback(path string, followSymbolicLinks bool, result *WalkResult) 
 		// Broken target: hand the entry to the normal pipeline; the hashing guard (ensureRegularFile)
 		// rejects it with the underlying stat error, surfacing an explicit GenFailed entry instead of a
 		// walker-level skip that would be invisible in the checksum statistics.
-		result.Files = append(result.Files, path)
+		result.Files = append(result.Files, fs.CleanPathFromTrusted(path))
 
 		// SkipThis instead of nil: godirwalk's follow-stat (walk.go:293) would otherwise re-fire the
 		// ErrorCallback with the same ENOENT/ELOOP and duplicate the classification in Skipped.
@@ -152,7 +152,7 @@ func symlinkCallback(path string, followSymbolicLinks bool, result *WalkResult) 
 		return nil
 	}
 
-	result.Files = append(result.Files, path)
+	result.Files = append(result.Files, fs.CleanPathFromTrusted(path))
 
 	return nil
 }
@@ -160,18 +160,18 @@ func symlinkCallback(path string, followSymbolicLinks bool, result *WalkResult) 
 // GetPrefixForFilesInChecksum returns the path prefix to prepend to entries: the source
 // directory's name when the checksum file sits in the source directory's parent directory
 // (a sibling of it), and the source directory's absolute path in every other case.
-func GetPrefixForFilesInChecksum(folder, file string) (string, error) {
-	absFolder, err := filepath.Abs(folder)
+func GetPrefixForFilesInChecksum(folder, file fs.CleanPath) (string, error) {
+	absFolder, err := filepath.Abs(folder.String())
 	if err != nil {
 		return "", fmt.Errorf("failed to get absolute path for folder: %w", err)
 	}
 
-	absFile, err := filepath.Abs(file)
+	absFile, err := filepath.Abs(file.String())
 	if err != nil {
 		return "", fmt.Errorf("failed to get absolute path for file: %w", err)
 	}
 
-	same, err := fs.SameFile(filepath.Dir(absFolder), filepath.Dir(absFile))
+	same, err := fs.SameFile(fs.CleanPathFromTrusted(filepath.Dir(absFolder)), fs.CleanPathFromTrusted(filepath.Dir(absFile)))
 	if err != nil {
 		return "", fmt.Errorf("failed to compare parent directories: %w", err)
 	}

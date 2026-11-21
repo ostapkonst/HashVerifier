@@ -8,6 +8,7 @@ import (
 	"github.com/ostapkonst/HashVerifier/internal/domain/result"
 	"github.com/ostapkonst/HashVerifier/internal/domain/scan"
 	"github.com/ostapkonst/HashVerifier/internal/platform/crash"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // DiscoverStreamingResult is one streaming item: a per-file result, a progress tick, or a terminal error.
@@ -23,7 +24,7 @@ type DiscoverStreamingResult struct {
 // DiscoverStreamingConfig feeds the streaming variant; OnFileDiscovered is absent because
 // consumers subscribe via the channel.
 type DiscoverStreamingConfig struct {
-	Sources             []string
+	Sources             []fs.CleanPath
 	FollowSymbolicLinks bool
 	SkipHidden          bool
 	FilesToScan         scan.FilesToScan

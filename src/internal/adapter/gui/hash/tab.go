@@ -44,7 +44,7 @@ type HashTab struct {
 	searchEntry         *gtk.SearchEntry
 	toggleColumn        *gtk.TreeViewColumn
 	hdrChkAllAlgos      *gtk.CheckButton
-	hashedFilePath      string
+	hashedFilePath      fs.CleanPath
 	algoByExt           map[string]algorithm.Algorithm
 }
 
@@ -124,8 +124,15 @@ func (t *HashTab) setupHandlers() {
 	t.btnBrowseFile.Connect("clicked", func() {
 		path, _ := t.entryFile.GetText()
 		if file, ok := widgets.OpenAnyFileDialog(t.Window, "Select File to Hash", path); ok {
-			t.entryFile.SetText(file)
-			t.enableEmbeddedChecksumAlgorithm(file)
+			cleanFile, err := fs.NewCleanPath(file)
+			if err != nil {
+				widgets.ShowError(t.Window, "Invalid Path", "Selected file path is empty.")
+
+				return
+			}
+
+			t.entryFile.SetText(cleanFile.String())
+			t.enableEmbeddedChecksumAlgorithm(cleanFile)
 
 			if t.chkHashOnOpen.GetActive() {
 				t.onStart()
@@ -257,7 +264,7 @@ func (t *HashTab) exportSelectedHash() {
 	}
 
 	sourcePath := t.hashedFilePath
-	if sourcePath == "" {
+	if sourcePath.IsZero() {
 		widgets.ShowError(t.Window, "Export Hash", "Source file path is not available.")
 
 		return
@@ -278,10 +285,10 @@ func (t *HashTab) exportSelectedHash() {
 		return
 	}
 
-	defaultFolder := filepath.Dir(sourcePath)
+	defaultFolder := filepath.Dir(sourcePath.String())
 	defaultName := "checksums" + extStr
 
-	savePath, ok := widgets.SaveFileDialog(
+	saveRaw, ok := widgets.SaveFileDialog(
 		t.Window,
 		"Export Hash as Checksum",
 		filepath.Join(defaultFolder, defaultName),
@@ -291,20 +298,27 @@ func (t *HashTab) exportSelectedHash() {
 		return
 	}
 
+	savePath, err := fs.NewCleanPath(saveRaw)
+	if err != nil {
+		widgets.ShowError(t.Window, "Export Hash", "Selected output path is empty.")
+
+		return
+	}
+
 	// The output must carry the exported algorithm's own extension: Verify derives the algorithm
 	// from the output name, so a digest saved under a mismatched extension would later be verified
 	// under the wrong algorithm. This mirrors the CLI, which infers it from the output path.
-	outputAlgo, algoErr := algorithm.AlgorithmFromExtension(savePath)
+	outputAlgo, algoErr := algorithm.AlgorithmFromExtension(savePath.String())
 	if algoErr != nil {
 		widgets.ShowError(t.Window, "Export Hash",
-			fmt.Sprintf("Cannot export %s digest to %s:\n%v", algoType.String(), savePath, algoErr))
+			fmt.Sprintf("Cannot export %s digest to %s:\n%v", algoType.String(), savePath.String(), algoErr))
 
 		return
 	}
 
 	if outputAlgo != algoType {
 		widgets.ShowError(t.Window, "Export Hash",
-			fmt.Sprintf("%s digest must be saved as %s:\n%s", algoType.String(), outputAlgo.Extension(), savePath))
+			fmt.Sprintf("%s digest must be saved as %s:\n%s", algoType.String(), outputAlgo.Extension(), savePath.String()))
 
 		return
 	}
@@ -318,14 +332,14 @@ func (t *HashTab) exportSelectedHash() {
 		return
 	} else if same {
 		widgets.ShowError(t.Window, "Export Hash",
-			fmt.Sprintf("Refusing to overwrite the file being hashed:\n%s", savePath))
+			fmt.Sprintf("Refusing to overwrite the file being hashed:\n%s", savePath.String()))
 
 		return
 	}
 
 	if err := fs.ShouldOverwrite(savePath, false); err != nil {
 		if errors.Is(err, fs.ErrRefuseOverwrite) {
-			if !widgets.ShowConfirmOverwriteDialog(t.Window, savePath) {
+			if !widgets.ShowConfirmOverwriteDialog(t.Window, savePath.String()) {
 				return
 			}
 		} else {
@@ -335,7 +349,7 @@ func (t *HashTab) exportSelectedHash() {
 		}
 	}
 
-	relPath := filepath.Base(sourcePath)
+	relPath := filepath.Base(sourcePath.String())
 
 	// The hash of any file is computable; only writing it into a checksum line a parser
 	// cannot recover (SFV ';' comment / eaten trailing space) is refused, here at export time.
@@ -350,7 +364,7 @@ func (t *HashTab) exportSelectedHash() {
 
 	content := appmeta.FormatExportedFile(line)
 
-	if err := os.WriteFile(savePath, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(savePath.String(), []byte(content), 0o644); err != nil {
 		widgets.ShowError(t.Window, "Export Hash",
 			fmt.Sprintf("Failed to write file:\n%s", err))
 
@@ -358,7 +372,7 @@ func (t *HashTab) exportSelectedHash() {
 	}
 
 	log.Info().
-		Str("file", savePath).
+		Str("file", savePath.String()).
 		Str("algorithm", algoType.String()).
 		Str("hash", hashStr).
 		Msg("Hash exported to checksum file")
@@ -518,12 +532,12 @@ func algoNames(algos []algorithm.Algorithm) []string {
 
 // Fill sets the input-file field from path and triggers auto-start when HashOnOpen is enabled.
 // Returns base.ErrTabBusy if the tab is currently running.
-func (t *HashTab) Fill(path string) error {
+func (t *HashTab) Fill(path fs.CleanPath) error {
 	if t.IsBusy() {
 		return base.ErrTabBusy
 	}
 
-	t.entryFile.SetText(path)
+	t.entryFile.SetText(path.String())
 	t.enableEmbeddedChecksumAlgorithm(path)
 
 	if t.chkHashOnOpen.GetActive() {
@@ -537,21 +551,25 @@ func (t *HashTab) Fill(path string) error {
 // the file name carries an embedded checksum under the configured name format, so the computed
 // checksum can be compared with the one the name claims. An invalid format is logged and skips
 // autofill instead of silently falling back to the default layout.
-func (t *HashTab) enableEmbeddedChecksumAlgorithm(path string) {
+func (t *HashTab) enableEmbeddedChecksumAlgorithm(path fs.CleanPath) {
+	if path.IsZero() {
+		return
+	}
+
 	raw := t.Settings.Discover.SourcesDialog.NameFormat
 
 	format, err := embedded.CompileNameFormat(raw)
 	if err != nil {
 		log.Warn().
 			Err(err).
-			Str("file", path).
+			Str("file", path.String()).
 			Str("name_format", raw).
 			Msg("Invalid name format; embedded checksum lookup skipped")
 
 		return
 	}
 
-	parsed, ok := format.Parse(filepath.Base(path))
+	parsed, ok := format.Parse(filepath.Base(path.String()))
 	if !ok {
 		return
 	}
@@ -564,16 +582,12 @@ func (t *HashTab) enableEmbeddedChecksumAlgorithm(path string) {
 	}
 }
 
-func (t *HashTab) validateInputs(filePath string) bool {
-	if filePath == "" {
+func (t *HashTab) validateInputs(filePath fs.CleanPath) bool {
+	if filePath.IsZero() {
 		widgets.ShowError(t.Window, "No File Selected", "Please select a file to hash.")
 
 		return false
 	}
-
-	// Validate the cleaned path, the same one the run uses: a trailing separator must
-	// not make an existing file report as unavailable.
-	filePath = filepath.Clean(filePath)
 
 	if err := hash.ValidateFilePath(filePath); err != nil {
 		widgets.ShowError(t.Window, "Invalid Path",
@@ -597,13 +611,19 @@ func (t *HashTab) onStart() {
 		return
 	}
 
-	filePath, _ := t.entryFile.GetText()
+	fileRaw, _ := t.entryFile.GetText()
+
+	filePath, err := fs.NewCleanPath(fileRaw)
+	if err != nil {
+		widgets.ShowError(t.Window, "No File Selected", "Please select a file to hash.")
+
+		return
+	}
 
 	if !t.validateInputs(filePath) {
 		return
 	}
 
-	filePath = filepath.Clean(filePath)
 	t.hashedFilePath = filePath
 
 	selectedAlgos := t.resolveSelectedAlgorithms()
@@ -637,7 +657,7 @@ func (t *HashTab) onStart() {
 		}
 
 		log.Info().
-			Str("file", filePath).
+			Str("file", filePath.String()).
 			Strs("algorithms", algoNames(selectedAlgos)).
 			Msg("Starting hashing")
 
@@ -673,7 +693,7 @@ func (t *HashTab) onStart() {
 						}
 					} else {
 						log.Info().
-							Str("file", filePath).
+							Str("file", filePath.String()).
 							Int("algorithms", len(selectedAlgos)).
 							Msg("Hashing completed")
 					}

@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 
 	"github.com/gotk3/gotk3/glib"
 	"github.com/gotk3/gotk3/gtk"
@@ -80,18 +79,18 @@ func NewGenerateTab(ctx context.Context, builder *gtk.Builder, window *gtk.Windo
 // Fill populates the input-dir and output-file fields from path, choosing flat or
 // hierarchical output per the current UI state.
 // Returns base.ErrTabBusy if the tab is currently running.
-func (t *GenerateTab) Fill(path string) error {
+func (t *GenerateTab) Fill(path fs.CleanPath) error {
 	if t.IsBusy() {
 		return base.ErrTabBusy
 	}
 
-	t.entryDir.SetText(path)
+	t.entryDir.SetText(path.String())
 	extension := t.cmbTxtAlgorithm.GetActiveID()
 
 	if t.chkBtnFlatPaths.GetActive() {
-		t.entryChecksum.SetText(widgets.GenChecksumFilenameFlat(path, extension))
+		t.entryChecksum.SetText(widgets.GenChecksumFilenameFlat(path.String(), extension))
 	} else {
-		t.entryChecksum.SetText(widgets.GenChecksumFilename(path, extension))
+		t.entryChecksum.SetText(widgets.GenChecksumFilename(path.String(), extension))
 	}
 
 	return nil
@@ -218,15 +217,26 @@ func (t *GenerateTab) onStart() {
 		return
 	}
 
-	inputDir, _ := t.entryDir.GetText()
-	outputFile, _ := t.entryChecksum.GetText()
+	inputRaw, _ := t.entryDir.GetText()
+	outputRaw, _ := t.entryChecksum.GetText()
+
+	inputDir, err := fs.NewCleanPath(inputRaw)
+	if err != nil {
+		widgets.ShowError(t.Window, "No Source Directory", "Please select a source directory.")
+
+		return
+	}
+
+	outputFile, err := fs.NewCleanPath(outputRaw)
+	if err != nil {
+		widgets.ShowError(t.Window, "No Checksum File", "Please specify a checksum file path.")
+
+		return
+	}
 
 	if !t.validateInputs(inputDir, outputFile) {
 		return
 	}
-
-	inputDir = filepath.Clean(inputDir)
-	outputFile = filepath.Clean(outputFile)
 
 	if !t.confirmOverwriteIfNeeded(outputFile) {
 		return
@@ -257,7 +267,7 @@ func (t *GenerateTab) onStart() {
 		ctx, cancel := context.WithCancel(t.Ctx)
 		t.SetCancel(cancel)
 
-		algo, err := algorithm.AlgorithmFromExtension(outputFile)
+		algo, err := algorithm.AlgorithmFromExtension(outputFile.String())
 		if err != nil {
 			widgets.IdleAdd(t.Window, func() {
 				t.setStartState()
@@ -306,8 +316,8 @@ func (t *GenerateTab) onStart() {
 		}
 
 		log.Info().
-			Str("input_dir", inputDir).
-			Str("output_file", outputFile).
+			Str("input_dir", inputDir.String()).
+			Str("output_file", outputFile.String()).
 			Str("algorithm", cfg.Algorithm.String()).
 			Str("dir_prefix", cfg.DirPrefix).
 			Bool("follow_symbolic_links", cfg.FollowSymbolicLinks).
@@ -339,11 +349,11 @@ func (t *GenerateTab) onStart() {
 
 					vals[0] = currentIdx
 					vals[1] = r.Result.Status.String()
-					vals[2] = r.Result.RelPath
+					vals[2] = r.Result.RelPath.String()
 					vals[3] = bytesize.New(float64(r.Result.ReadBytes)).String()
 					vals[4] = r.Result.Hash
 					vals[5] = note
-					vals[6] = r.Result.FullPath
+					vals[6] = r.Result.FullPath.String()
 					vals[7] = r.Result.Status.Color()
 					vals[8] = r.Result.ReadBytes
 					vals[9] = r.Result.Status.Priority()
@@ -395,7 +405,7 @@ func (t *GenerateTab) onStart() {
 							Int("total_files", stats.TotalFiles).
 							Msg("Generation stats")
 						log.Info().
-							Str("output_file", outputFile).
+							Str("output_file", outputFile.String()).
 							Msg("Generation completed")
 					}
 
@@ -475,10 +485,10 @@ func (t *GenerateTab) updateLiveStatus(stats result.GeneratorStats) {
 	t.progressTracker.UpdateFileProgress(stats.FileHashingProgress)
 }
 
-func (t *GenerateTab) confirmOverwriteIfNeeded(outputFile string) bool {
+func (t *GenerateTab) confirmOverwriteIfNeeded(outputFile fs.CleanPath) bool {
 	if err := fs.ShouldOverwrite(outputFile, false); err != nil {
 		if errors.Is(err, fs.ErrRefuseOverwrite) {
-			return widgets.ShowConfirmOverwriteDialog(t.Window, outputFile)
+			return widgets.ShowConfirmOverwriteDialog(t.Window, outputFile.String())
 		}
 
 		widgets.ShowError(t.Window, "Invalid Output Path", err.Error())
@@ -546,13 +556,7 @@ func (t *GenerateTab) revealSelectedFile(fullPath string) {
 	})
 }
 
-func (t *GenerateTab) validateInputs(inputDir, outputFile string) bool {
-	if inputDir == "" {
-		widgets.ShowError(t.Window, "No Source Directory", "Please select a source directory.")
-
-		return false
-	}
-
+func (t *GenerateTab) validateInputs(inputDir, outputFile fs.CleanPath) bool {
 	if err := generate.ValidateInputDir(inputDir); err != nil {
 		widgets.ShowError(t.Window, "Invalid Source Path",
 			fmt.Sprintf("Source directory is unavailable:\n%s", err))
@@ -560,17 +564,7 @@ func (t *GenerateTab) validateInputs(inputDir, outputFile string) bool {
 		return false
 	}
 
-	if outputFile == "" {
-		widgets.ShowError(t.Window, "No Checksum File", "Please specify a checksum file path.")
-
-		return false
-	}
-
-	// Validate the extension on the cleaned path, the same one the run uses: the CLI cleans
-	// first, so a trailing separator must not turn a valid extension into "unsupported".
-	outputFile = filepath.Clean(outputFile)
-
-	if _, err := algorithm.AlgorithmFromExtension(outputFile); err != nil {
+	if _, err := algorithm.AlgorithmFromExtension(outputFile.String()); err != nil {
 		widgets.ShowError(t.Window, "Unsupported Extension",
 			"Checksum file has an unsupported extension.")
 
@@ -606,8 +600,10 @@ func (t *GenerateTab) setupExcludeCSS() {
 
 func (t *GenerateTab) setupExcludeHandlers() {
 	t.btnExclude.Connect("activate-link", func(_ *gtk.LinkButton) bool {
-		inputDir, _ := t.entryDir.GetText()
-		if inputDir == "" {
+		inputRaw, _ := t.entryDir.GetText()
+
+		inputDir, err := fs.NewCleanPath(inputRaw)
+		if err != nil {
 			widgets.ShowError(t.Window, "No Source Directory", "Please select a source directory first.")
 
 			return true
@@ -620,7 +616,8 @@ func (t *GenerateTab) setupExcludeHandlers() {
 			return true
 		}
 
-		checksumPath, _ := t.entryChecksum.GetText()
+		checksumRaw, _ := t.entryChecksum.GetText()
+		checksumPath := fs.NewOptionalCleanPath(checksumRaw)
 
 		dlg, err := widgets.NewExcludeDialog(
 			t.Window,

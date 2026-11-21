@@ -45,8 +45,8 @@ type Generator struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	root                    string
-	outputFile              string
+	root                    fs.CleanPath
+	outputFile              fs.CleanPath
 	algo                    algorithm.Algorithm
 	dirPrefix               string
 	followSymbolicLinks     bool
@@ -67,8 +67,8 @@ type Generator struct {
 // NewGeneratorWithExclusions constructs a Generator; Start kicks off the walk, Wait/Results consume it.
 func NewGeneratorWithExclusions(
 	ctx context.Context,
-	root string,
-	outputFile string,
+	root fs.CleanPath,
+	outputFile fs.CleanPath,
 	algo algorithm.Algorithm,
 	dirPrefix string,
 	followSymbolicLinks bool,
@@ -211,7 +211,7 @@ func (g *Generator) run() {
 
 	files := walkResult.Files
 	for _, entry := range walkResult.Skipped {
-		log.Warn().Err(entry.Err).Str("path", entry.Path).Msg("walk: skipped entry")
+		log.Warn().Err(entry.Err).Str("path", entry.Path.String()).Msg("walk: skipped entry")
 	}
 
 	files, err = filterOutputFile(files, g.outputFile)
@@ -224,31 +224,31 @@ func (g *Generator) run() {
 
 	var hiddenChecker *fs.HiddenChecker
 	if g.skipHidden {
-		hiddenChecker = fs.NewHiddenChecker(g.root)
+		hiddenChecker = fs.NewHiddenChecker(g.root.String())
 	}
 
 	for _, file := range files {
 		select {
 		case <-g.ctx.Done():
-			g.err <- fmt.Errorf("generating %s: %w", g.root, g.ctx.Err())
+			g.err <- fmt.Errorf("generating %s: %w", g.root.String(), g.ctx.Err())
 			return
 		default:
 		}
 
-		g.updateCurrentFileOrStatus(file)
+		g.updateCurrentFileOrStatus(file.String())
 		g.currFileHashingProgress.Store(func() float64 { return 0 })
 
-		relPath, err := filepath.Rel(g.root, file)
+		relPath, err := filepath.Rel(g.root.String(), file.String())
 		if err != nil {
 			g.err <- fmt.Errorf("failed to calculate relative path: %w", err)
 			return
 		}
 
-		finalPath := filepath.Join(g.dirPrefix, relPath)
+		finalPath := fs.CleanPathFromTrusted(filepath.Join(g.dirPrefix, relPath))
 
 		if hiddenChecker.IsHidden(relPath) {
 			if !g.emitSkipped(file, finalPath, hidden.ErrHidden) {
-				g.err <- fmt.Errorf("generating %s: %w", g.root, g.ctx.Err())
+				g.err <- fmt.Errorf("generating %s: %w", g.root.String(), g.ctx.Err())
 				return
 			}
 
@@ -257,16 +257,16 @@ func (g *Generator) run() {
 
 		if g.excludeMatcher.IsExcluded(relPath) {
 			if !g.emitSkipped(file, finalPath, exclude.ErrExcludedByUser) {
-				g.err <- fmt.Errorf("generating %s: %w", g.root, g.ctx.Err())
+				g.err <- fmt.Errorf("generating %s: %w", g.root.String(), g.ctx.Err())
 				return
 			}
 
 			continue
 		}
 
-		if perr := hashfn.ValidatePathForFormat(finalPath, g.algo); perr != nil {
+		if perr := hashfn.ValidatePathForFormat(finalPath.String(), g.algo); perr != nil {
 			if !g.emitSkipped(file, finalPath, perr) {
-				g.err <- fmt.Errorf("generating %s: %w", g.root, g.ctx.Err())
+				g.err <- fmt.Errorf("generating %s: %w", g.root.String(), g.ctx.Err())
 				return
 			}
 
@@ -304,7 +304,7 @@ func (g *Generator) run() {
 			Status:    status,
 		}:
 		case <-g.ctx.Done():
-			g.err <- fmt.Errorf("generating %s: %w", g.root, g.ctx.Err())
+			g.err <- fmt.Errorf("generating %s: %w", g.root.String(), g.ctx.Err())
 			return
 		}
 	}
@@ -312,7 +312,7 @@ func (g *Generator) run() {
 
 // emitSkipped sends a GenSkipped result for a file that is not hashed (hidden, excluded, or
 // unrepresentable). Returns false when ctx was canceled while sending, so the caller can stop.
-func (g *Generator) emitSkipped(file, finalPath string, cause error) bool {
+func (g *Generator) emitSkipped(file, finalPath fs.CleanPath, cause error) bool {
 	select {
 	case g.resultCh <- result.GenerateResult{
 		FullPath:  file,
@@ -328,12 +328,12 @@ func (g *Generator) emitSkipped(file, finalPath string, cause error) bool {
 	}
 }
 
-func filterOutputFile(files []string, outputFile string) ([]string, error) {
-	if outputFile == "" {
+func filterOutputFile(files []fs.CleanPath, outputFile fs.CleanPath) ([]fs.CleanPath, error) {
+	if outputFile.IsZero() {
 		return files, nil
 	}
 
-	filtered := make([]string, 0, len(files))
+	filtered := make([]fs.CleanPath, 0, len(files))
 
 	for _, f := range files {
 		same, err := fs.SameFile(f, outputFile)

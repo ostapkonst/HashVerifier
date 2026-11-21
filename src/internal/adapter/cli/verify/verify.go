@@ -4,7 +4,6 @@ package verify
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/inhies/go-bytesize"
@@ -17,6 +16,7 @@ import (
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
 	resultpkg "github.com/ostapkonst/HashVerifier/internal/domain/result"
 	"github.com/ostapkonst/HashVerifier/internal/platform/errs"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 	serviceverify "github.com/ostapkonst/HashVerifier/internal/service/verify"
 )
 
@@ -26,7 +26,10 @@ func execVerify(ctx context.Context, cmd *cobra.Command, args []string) error {
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
-	checksumFile := filepath.Clean(args[0])
+	checksumFile, err := fs.NewCleanPath(args[0])
+	if err != nil {
+		return &base.ExitError{Code: 1, Err: err}
+	}
 
 	// Validate before resolving the algorithm so a non-regular checksum path reports the
 	// path problem instead of "failed to resolve algorithm" (a directory has no usable
@@ -35,7 +38,7 @@ func execVerify(ctx context.Context, cmd *cobra.Command, args []string) error {
 		return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to verify checksums: invalid checksum file: %w", err)}
 	}
 
-	algo, err := algorithm.ResolveAlgorithm(algorithmFlag, checksumFile)
+	algo, err := algorithm.ResolveAlgorithm(algorithmFlag, checksumFile.String())
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to resolve algorithm: %w", err)}
 	}
@@ -46,7 +49,7 @@ func execVerify(ctx context.Context, cmd *cobra.Command, args []string) error {
 		OnFileVerified: func(res resultpkg.VerifyResult) {
 			commonFields := func(event *zerolog.Event, err error) *zerolog.Event {
 				logger := event.
-					Str("file", res.Path).
+					Str("file", res.Path.String()).
 					Str("status", res.Status.String()).
 					Str("size", bytesize.New(float64(res.ReadBytes)).String()).
 					Str("expected_hash", res.ExpectedHash).
@@ -73,7 +76,7 @@ func execVerify(ctx context.Context, cmd *cobra.Command, args []string) error {
 	}
 
 	log.Info().
-		Str("checksum_file", checksumFile).
+		Str("checksum_file", checksumFile.String()).
 		Str("algorithm", algo.String()).
 		Msg("Starting verification")
 

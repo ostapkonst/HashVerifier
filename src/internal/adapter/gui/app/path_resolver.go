@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // PathType classifies a filesystem path passed via CLI or drag-and-drop.
@@ -30,33 +32,38 @@ func NewPathResolver() *PathResolver {
 // from settings. "." and ".." are relative references to the current and parent directory
 // that the OS always resolves; we expand them to absolute paths so downstream code can
 // show a meaningful entryDir label and GenChecksumFilename does not treat them as roots.
-func (pr *PathResolver) Resolve(path string) (PathType, string, error) {
+func (pr *PathResolver) Resolve(path string) (PathType, fs.CleanPath, error) {
 	if path == "" {
-		return PathTypeInvalid, "", nil
+		return PathTypeInvalid, fs.CleanPath{}, nil
 	}
 
 	cleanPath := filepath.Clean(path)
 	if cleanPath == "." || cleanPath == ".." {
 		cwd, err := os.Getwd()
 		if err != nil {
-			return PathTypeInvalid, "", fmt.Errorf("resolve current directory: %w", err)
+			return PathTypeInvalid, fs.CleanPath{}, fmt.Errorf("resolve current directory: %w", err)
 		}
 
 		if cleanPath == "." {
-			return PathTypeDirectory, cwd, nil
+			return PathTypeDirectory, fs.NewOptionalCleanPath(cwd), nil
 		}
 
-		return PathTypeDirectory, filepath.Dir(cwd), nil
+		return PathTypeDirectory, fs.NewOptionalCleanPath(filepath.Dir(cwd)), nil
 	}
 
 	fileInfo, err := os.Stat(cleanPath)
 	if err != nil {
-		return PathTypeInvalid, "", fmt.Errorf("failed to access path: %w", err)
+		return PathTypeInvalid, fs.CleanPath{}, fmt.Errorf("failed to access path: %w", err)
+	}
+
+	resolved := fs.NewOptionalCleanPath(cleanPath)
+	if resolved.IsZero() {
+		return PathTypeInvalid, fs.CleanPath{}, fmt.Errorf("empty path")
 	}
 
 	if fileInfo.IsDir() {
-		return PathTypeDirectory, cleanPath, nil
+		return PathTypeDirectory, resolved, nil
 	}
 
-	return PathTypeFile, cleanPath, nil
+	return PathTypeFile, resolved, nil
 }
