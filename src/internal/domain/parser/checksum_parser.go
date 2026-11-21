@@ -1,6 +1,6 @@
 // Package parser reads SFV and *SUMS checksum files into typed line records.
-// Lines whose first non-blank character is ';' are comments and skipped; hash-first formats
-// also honor '#', while CRC-32/SFV files keep strict path-first format.
+// Hash-first formats treat lines whose first non-blank character is ';' or '#' as comments.
+// SFV recognizes ';' only in the first column, so leading whitespace stays part of the path.
 package parser
 
 import (
@@ -67,12 +67,25 @@ func ParseCheckSum(ctx context.Context, filename string, algoType algorithm.Algo
 		line := scanner.Text()
 
 		trimmedLine := strings.TrimSpace(line)
-		if trimmedLine == "" || strings.HasPrefix(trimmedLine, ";") {
+		if trimmedLine == "" {
 			continue
 		}
 
-		if algorithm.FormatFromAlgorithm(algoType) == algorithm.FormatHashFirst &&
-			strings.HasPrefix(trimmedLine, "#") {
+		format := algorithm.FormatFromAlgorithm(algoType)
+
+		// SFV comments start in the first column: leading whitespace belongs to the path, so
+		// " ;file <crc>" is a file rather than a comment. Hash-first formats keep the tolerant
+		// check because their path cannot start the line.
+		isComment := strings.HasPrefix(trimmedLine, ";")
+		if format == algorithm.FormatPathFirst {
+			isComment = strings.HasPrefix(line, ";")
+		}
+
+		if isComment {
+			continue
+		}
+
+		if format == algorithm.FormatHashFirst && strings.HasPrefix(trimmedLine, "#") {
 			continue
 		}
 
