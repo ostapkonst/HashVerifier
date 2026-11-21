@@ -29,8 +29,8 @@ var (
 	ErrPathContainsInvalidSeparator = errors.New("backslash in path (not supported)")
 	ErrPathContainsNewline          = errors.New("newline in path (not supported)")
 	ErrPathContainsCarriageReturn   = errors.New("carriage return in path (not supported)")
-	ErrCRC32PathStartsWithSemicolon = errors.New("path starts with semicolon (not supported by SFV format)")
-	ErrCRC32PathEndWithSpace        = errors.New("path ends with space (not supported by SFV format)")
+	ErrCRC32PathStartsWithSemicolon = errors.New("path starts with semicolon after optional whitespace (not supported by SFV format)")
+	ErrCRC32PathEndsWithWhitespace  = errors.New("path ends with whitespace (not supported by SFV format)")
 )
 
 // ErrNotARegularFile is returned when a path resolves to a non-regular file type (FIFO, socket, device);
@@ -81,9 +81,11 @@ func (c *HashCalculator) Progress() float64 {
 
 // ValidatePathForFormat reports whether path cannot be represented unambiguously in a checksum line
 // of algoType's format: backslash (on Unix-like hosts only), newline and CR are rejected for every
-// format; SFV additionally rejects a leading ';' (parsed as comment) and a trailing space (eaten by
-// the line regex). The check must run on the exact relative path that lands in the checksum line —
-// the walk path would otherwise prepend an absolute root and shift the characters the guard looks for.
+// format; SFV additionally rejects a leading ';' after optional whitespace (the parser trims the line
+// before comment detection) and trailing whitespace (eaten by the parser's separator regex). Leading
+// whitespace is preserved by the parser and is therefore allowed. The check must run on the exact
+// relative path that lands in the checksum line — the walk path would otherwise prepend an absolute
+// root and shift the characters the guard looks for.
 func ValidatePathForFormat(path string, algoType algorithm.Algorithm) error {
 	switch {
 	case os.PathSeparator == '/' && strings.Contains(path, "\\"):
@@ -92,10 +94,10 @@ func ValidatePathForFormat(path string, algoType algorithm.Algorithm) error {
 		return ErrPathContainsNewline
 	case strings.Contains(path, "\r"):
 		return ErrPathContainsCarriageReturn
-	case algoType == algorithm.CRC32 && strings.HasPrefix(path, ";"):
+	case algoType == algorithm.CRC32 && strings.HasPrefix(strings.TrimSpace(path), ";"):
 		return ErrCRC32PathStartsWithSemicolon
-	case algoType == algorithm.CRC32 && strings.HasSuffix(path, " "):
-		return ErrCRC32PathEndWithSpace
+	case algoType == algorithm.CRC32 && strings.TrimRight(path, " \t\f") != path:
+		return ErrCRC32PathEndsWithWhitespace
 	}
 
 	return nil
