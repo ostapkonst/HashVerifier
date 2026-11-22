@@ -101,22 +101,27 @@ flatpak-down:
 	@echo "✓ Flatpak application and local repository removed"
 
 flatpak-validate:
-	@echo "Validating Flatpak manifest and metainfo files..."
-	@echo ""
-	@echo "Checking io.github.ostapkonst.HashVerifier.yml syntax..."
+	@echo "Validating Flatpak manifest, metainfo, and MIME files..."
 	@if command -v python3 >/dev/null 2>&1; then \
-		python3 -c "import yaml; yaml.safe_load(open('flatpak/io.github.ostapkonst.HashVerifier.yml'))" && echo "  ✓ YAML syntax is valid" || echo "  ✗ YAML syntax error"; \
+		python3 -c "import yaml; yaml.safe_load(open('flatpak/io.github.ostapkonst.HashVerifier.yml'))" \
+			&& echo "  ✓ manifest YAML syntax is valid" \
+			|| { echo "  ✗ manifest YAML syntax error"; exit 1; }; \
+		python3 -c "import xml.etree.ElementTree as ET; ET.parse('flatpak/io.github.ostapkonst.HashVerifier.metainfo.xml')" \
+			&& echo "  ✓ metainfo XML syntax is valid" \
+			|| { echo "  ✗ metainfo XML syntax error"; exit 1; }; \
+		python3 -c "import xml.etree.ElementTree as ET; ET.parse('flatpak/io.github.ostapkonst.HashVerifier-mime.xml')" \
+			&& echo "  ✓ MIME XML syntax is valid" \
+			|| { echo "  ✗ MIME XML syntax error"; exit 1; }; \
 	else \
-		echo "  Note: Python3 not available, skipping YAML syntax check"; \
+		echo "  Note: Python3 not available, skipping syntax checks"; \
 	fi
-	@echo ""
-	@echo "Validating io.github.ostapkonst.HashVerifier.metainfo.xml..."
-	@if command -v python3 >/dev/null 2>&1; then \
-		python3 -c "import xml.etree.ElementTree as ET; ET.parse('flatpak/io.github.ostapkonst.HashVerifier.metainfo.xml')" && echo "  ✓ XML syntax is valid" || echo "  ✗ XML syntax error"; \
+	@if command -v appstreamcli >/dev/null 2>&1; then \
+		out=$$(appstreamcli validate --no-net flatpak/io.github.ostapkonst.HashVerifier.metainfo.xml 2>&1) \
+			&& echo "  ✓ AppStream metadata is valid" \
+			|| { echo "  ✗ AppStream validation failed:"; echo "$$out"; exit 1; }; \
 	else \
-		echo "  Note: Python3 not available, skipping XML syntax check"; \
+		echo "  Note: appstreamcli not available, skipping AppStream validation"; \
 	fi
-	@echo ""
 	@echo "✓ Flatpak validation complete"
 
 deb-amd64:
@@ -253,7 +258,7 @@ help:
 	@echo "  flatpak              Build Flatpak package (requires flatpak-builder)"
 	@echo "  flatpak-run          Run the built Flatpak package (run 'make flatpak' first)"
 	@echo "  flatpak-down         Uninstall Flatpak application and remove local repository"
-	@echo "  flatpak-validate     Validate Flatpak manifest and metainfo files"
+	@echo "  flatpak-validate     Validate Flatpak manifest, metainfo, and MIME files"
 	@echo ""
 	@echo "Maintenance Targets:"
 	@echo "  clean                Remove build artifacts"
