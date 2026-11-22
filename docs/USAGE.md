@@ -153,7 +153,7 @@ Scans files and directories for checksums embedded in file names according to th
 | `%HASH` | CRC-32 checksum (8 hex characters) |
 | `%DOTEXT` | Extension including its leading dot (empty when the name has none) |
 
-Each placeholder must appear exactly once, `%DOTEXT` must be last, and the format must not contain `/`, `\`, or NUL. A dotfile such as `.hidden` is treated as extensionless; `archive.tar.gz` splits into `archive.tar` + `.gz`. Names that do not match the configured format are treated as having no embedded checksum; changing the format does not migrate existing names automatically. The Discover dialog disables its action button while the field is invalid, and an invalid value in `settings.yaml` is reset to the default when the file is loaded.
+Each placeholder must appear exactly once, `%DOTEXT` must be last, and the format must not contain `/`, `\`, or NUL. When `%FILENAME` precedes `%HASH`, a non-empty literal separator is required on both sides of `%HASH` (like the default ` [` and `]`): without separators a hash-shaped extension such as `.deadbeef` could be read back as the checksum instead of the one written, so such layouts are rejected to keep written names verifiable. Layouts with `%HASH` before `%FILENAME` are exempt — the leading checksum position is unambiguous. A dotfile such as `.hidden` is treated as extensionless; `archive.tar.gz` splits into `archive.tar` + `.gz`. Names that do not match the configured format are treated as having no embedded checksum; changing the format does not migrate existing names automatically. The Discover dialog disables its action button while the field is invalid, and an invalid value in `settings.yaml` is reset to the default when the file is loaded.
 
 **Checksum actions:**
 
