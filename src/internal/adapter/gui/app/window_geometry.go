@@ -61,18 +61,12 @@ func (wg *WindowGeometry) Restore() {
 	}
 }
 
-// Save captures the current window geometry into settings so it survives the next session;
-// non-normal states cache the prior normal dimensions for Restore.
+// Save persists the cached window geometry into settings so it survives the next session.
+// The cache is kept fresh by configure-event and window-state-event, so no GTK reads happen
+// here: on an unmapped window GetPosition would compute the default (centered) position
+// instead of the last real one, and non-normal states must keep the prior normal dimensions
+// for Restore anyway.
 func (wg *WindowGeometry) Save() {
-	if wg.windowState == settings.WindowStateNormal {
-		width, height := wg.window.GetSize()
-		x, y := wg.window.GetPosition()
-		wg.normalWidth = width
-		wg.normalHeight = height
-		wg.normalX = x
-		wg.normalY = y
-	}
-
 	if wg.settings.Window.RestoreMode == settings.RestoreModeSize ||
 		wg.settings.Window.RestoreMode == settings.RestoreModeAll {
 		wg.settings.Window.Width = wg.normalWidth
@@ -93,12 +87,9 @@ func (wg *WindowGeometry) Save() {
 	}
 }
 
-// ConnectEvents wires delete-event to Save and the window-state/configure events to keep
-// the cached normal-state geometry fresh.
+// ConnectEvents wires the window-state/configure events to keep the cached normal-state
+// geometry fresh; the final capture happens once, in the app shutdown callback.
 func (wg *WindowGeometry) ConnectEvents() {
-	wg.window.Connect("delete-event", func() {
-		wg.Save()
-	})
 	wg.window.Connect("window-state-event", func(_ *gtk.Window, event *gdk.Event) {
 		wsEvent := gdk.EventWindowStateNewFromEvent(event)
 		if wsEvent == nil {

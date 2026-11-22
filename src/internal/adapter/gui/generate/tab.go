@@ -673,6 +673,7 @@ func (t *GenerateTab) updateExcludeLabel() {
 func (t *GenerateTab) updateChecksumPathForFlatMode() {
 	inputRaw, _ := t.entryDir.GetText()
 	inputDir := fs.NewOptionalCleanPath(inputRaw)
+
 	if inputDir.IsZero() {
 		return
 	}

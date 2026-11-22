@@ -32,8 +32,9 @@ func NewOptionalCleanPath(raw string) CleanPath {
 	return CleanPath{value: filepath.Clean(raw)}
 }
 
-// CleanPathFromTrusted normalizes raw without empty validation; callers must pass a non-empty
-// path produced by the walker, parser, or filepath.Abs/Join.
+// CleanPathFromTrusted normalizes an already-trusted host-path string (walker/parser output,
+// filepath.Dir/Abs/Join/Rel results, paths read back from GTK models) without validating it;
+// an empty input preserves the zero value. Use NewCleanPath when the path is required.
 func CleanPathFromTrusted(raw string) CleanPath {
 	if raw == "" {
 		return CleanPath{}

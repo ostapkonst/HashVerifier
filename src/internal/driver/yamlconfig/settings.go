@@ -2,7 +2,6 @@
 package yamlconfig
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -154,10 +153,6 @@ type SettingsBase struct {
 	noPersist    bool
 	writeMu      sync.Mutex
 }
-
-// errSaveWorkerStopped is returned by AsyncSave after Close: the queued snapshot would no
-// longer be consumed, so the call is rejected instead of reporting a false success.
-var errSaveWorkerStopped = errors.New("settings save worker is stopped; late async save is not persisted")
 
 // Settings embeds *SettingsBase and adds async capability.
 //
@@ -492,8 +487,10 @@ func (s *SettingsBase) Close() {}
 // AsyncSave snapshots the current state and enqueues it for the background worker. Multiple
 // calls within a saveCoalesceWindow coalesce into one disk write; later snapshots always
 // win because the worker drains the channel before picking up the latest payload. The call
-// returns immediately so HDD latency is hidden behind the GTK main loop. After Close has
-// stopped the worker it returns errSaveWorkerStopped; callers must switch to Save().
+// returns immediately so HDD latency is hidden behind the GTK main loop. Once Close has
+// closed stopCh it falls back to a synchronous Save, waiting for the worker to exit first
+// so an older in-flight worker write cannot overwrite the newer fallback. The returned
+// error then comes from snapshotting or writing, not from a lifecycle sentinel.
 func (s *Settings) AsyncSave() error {
 	if s.noPersist {
 		return nil
@@ -501,7 +498,9 @@ func (s *Settings) AsyncSave() error {
 
 	select {
 	case <-s.stopCh:
-		return errSaveWorkerStopped
+		<-s.saveDone
+
+		return s.Save()
 	default:
 	}
 
@@ -526,7 +525,19 @@ func (s *Settings) AsyncSave() error {
 		s.saveReq <- snap
 	}
 
-	return nil
+	// Close may have closed stopCh between the check above and the enqueue; a snapshot
+	// stranded in the channel would never be written, and an older worker write could
+	// still land after a fallback, so wait for the worker to exit before saving. If
+	// Close comes later, the enqueued snapshot is safe: both stop paths of saveLoop
+	// write the single pending snapshot before returning.
+	select {
+	case <-s.stopCh:
+		<-s.saveDone
+
+		return s.Save()
+	default:
+		return nil
+	}
 }
 
 // saveLoop drains saveReq with a saveCoalesceWindow coalesce. On stop it flushes the

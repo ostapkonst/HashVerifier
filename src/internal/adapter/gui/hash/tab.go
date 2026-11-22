@@ -322,7 +322,7 @@ func (t *HashTab) exportSelectedHash() {
 
 	if outputAlgo != algoType {
 		widgets.ShowError(t.Window, "Export Hash",
-			fmt.Sprintf("%s digest must be saved as %s:\n%s", algoType.String(), outputAlgo.Extension(), savePath.String()))
+			fmt.Sprintf("%s digest must be saved as %s:\n%s", algoType.String(), algoType.Extension(), savePath.String()))
 
 		return
 	}

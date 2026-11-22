@@ -112,6 +112,13 @@ func Run(path string, noConfig bool) error {
 		app.verifyTab.Wait()
 		app.hashTab.Wait()
 		app.discoverTab.Wait()
+		// Every close path funnels here with the window still alive (delete-event only
+		// hides it and triggers shutdown; signals and macOS AppKit quit arrive directly),
+		// so the geometry is captured exactly once, here, on the GTK thread. The idle
+		// skips Save only if the window was destroyed externally. app.ctx is canceled
+		// above, so the wait must not use it; a blocked GTK loop is still bounded by
+		// Wait's timeout.
+		widgets.IdleAddSync(context.Background(), app.window, app.windowGeom.Save)
 		// Drain any pending AsyncSave so the last user-driven change lands on disk
 		// before gtk_main quits; writeMu serializes against Sync Save() from CLI hooks.
 		app.settings.Close()
@@ -205,6 +212,15 @@ func (a *App) initUI() error {
 	}
 
 	window.SetIcon(favIcon)
+	window.Connect("delete-event", func(_ *gtk.Window, _ *gdk.Event) bool {
+		// Delegate closing to the unified shutdown path instead of letting GTK destroy
+		// the window: shutdown captures the geometry and needs a live window for that.
+		// Hiding gives immediate visual feedback while operations drain.
+		window.Hide()
+		shutdown.GracefulShutdown()
+
+		return true
+	})
 	window.Connect("destroy", func() {
 		shutdown.GracefulShutdown()
 	})
