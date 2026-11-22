@@ -42,6 +42,20 @@ make help
 > `go run main.go` / `go build main.go` compile only that one file and fail on the
 > per-OS helpers (`bundle_*.go`, `launchargs_*.go`).
 
+## Smoke Tests
+
+`make smoke` builds the native binary and runs the CLI smoke suite (`tests/smoke/`) against
+it. The suite covers every CLI command — config, generate, verify, hash, discover, and the
+argument dispatcher — with per-command group files, shared fixtures and assertions in `lib/`,
+and per-group pass/fail/timing statistics. Supported on Linux and macOS: it runs in a temporary
+sandbox with isolated `HOME` and `XDG_CONFIG_HOME` (deleted on exit; `SMOKE_KEEP=1` preserves
+the sandbox for debugging) and requires bash, coreutils, and python3 as the independent CRC-32
+oracle. GUI mode is not covered. Do not run the suite on Windows/MSYS: the application is
+GUI-only there and `%APPDATA%` is not sandboxed.
+
+The suite is a CI gate: the PR workflow runs it for Go/test/build changes, and the release
+workflow requires it before building any artifact.
+
 ## Versioning
 
 The project uses calendar versioning: `YYYY.M.D` (for example `2026.9.26`). Versions
@@ -88,6 +102,7 @@ HashVerifier/
 │   └── validate.sh
 ├── docs/                 # Documentation
 ├── flatpak/              # Required to publish an application on Flathub
+├── tests/smoke/          # CLI smoke suite (make smoke): per-command groups, shared fixtures/assertions
 ├── src/                  # Go source code
 │   ├── main.go           # Application entry point (CGO + dispatch)
 │   ├── bundle_*.go       # macOS .app bundle environment setup (build-tag split: darwin / other)

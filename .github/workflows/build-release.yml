@@ -56,8 +56,29 @@ jobs:
         run: |
           make lint
 
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.25'
+          cache: false
+
+      - name: Install dev requirements
+        run: |
+          sudo apt update
+          sudo apt install -y libgtk-3-dev gcc
+
+      - name: Run CLI smoke tests
+        run: |
+          make smoke
+
   build-linux:
-    needs: [validate-version, lint]
+    needs: [validate-version, lint, smoke]
     strategy:
       matrix:
         arch: [amd64, arm64, i386]
@@ -87,7 +108,7 @@ jobs:
 
   build-windows:
     runs-on: ubuntu-24.04
-    needs: [validate-version, lint]
+    needs: [validate-version, lint, smoke]
     strategy:
       matrix:
         arch: [amd64, i686]
@@ -108,7 +129,7 @@ jobs:
           if-no-files-found: error
 
   build-macos-dmg:
-    needs: [validate-version, lint]
+    needs: [validate-version, lint, smoke]
     strategy:
       matrix:
         include:

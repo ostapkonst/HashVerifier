@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: build run clean help
+.PHONY: build run smoke clean help
 .PHONY: linux-amd64 linux-arm64 linux-i386 windows-amd64 windows-i686 macos-arm64 macos-amd64 deb-amd64 deb-arm64 deb-i386 rpm-amd64 rpm-arm64 rpm-i686 appimage-amd64 appimage-arm64
 .PHONY: innosetup-amd64 innosetup-i686
 .PHONY: flatpak flatpak-run flatpak-down flatpak-validate
@@ -19,6 +19,9 @@ build:
 run:
 	cd src && \
 	go run -ldflags="$(VERSION_LDFLAGS)" .
+
+smoke: build
+	bash tests/smoke/run.sh ./hashverifier
 
 linux-amd64:
 	@echo "Building for Linux/amd64..."
@@ -221,6 +224,7 @@ help:
 	@echo "Native Build Targets:"
 	@echo "  build                Build for current platform (native)"
 	@echo "  run                  Build and run the application"
+	@echo "  smoke                Build and run the CLI smoke suite (tests/smoke)"
 	@echo ""
 	@echo "Binary Distribution Targets:"
 	@echo "  linux-amd64          Build Linux/amd64 binary using Docker"
