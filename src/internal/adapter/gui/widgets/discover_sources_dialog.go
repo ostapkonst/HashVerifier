@@ -3,6 +3,7 @@ package widgets
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"sort"
 	"strconv"
 
@@ -575,6 +576,7 @@ func (d *DiscoverSourcesDialog) onPathsDropped(paths []string) {
 // order so earlier removals never invalidate a later row's path.
 func (d *DiscoverSourcesDialog) onRemove() {
 	rows := d.selection.GetSelectedRows(d.store)
+	defer runtime.KeepAlive(rows)
 
 	var indices []int
 

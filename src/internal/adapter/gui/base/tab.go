@@ -4,6 +4,7 @@ package base
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"sync"
 
 	"github.com/gotk3/gotk3/gtk"
@@ -109,6 +110,8 @@ func (tb *TabBase) SetupColumnHandlers(treeView *gtk.TreeView, onColumnChanged f
 	treeView.Connect("columns-changed", onColumnChanged)
 
 	columns := treeView.GetColumns()
+	defer runtime.KeepAlive(columns)
+
 	for l := columns; l != nil; l = l.Next() {
 		if col, ok := l.Data().(*gtk.TreeViewColumn); ok {
 			col.Connect("clicked", onColumnChanged)

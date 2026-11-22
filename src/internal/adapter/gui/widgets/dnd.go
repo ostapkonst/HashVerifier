@@ -42,7 +42,7 @@ func (d *DropTarget) Setup() {
 
 	widget := d.widget.ToWidget()
 	widget.Connect("drag-data-received", func(
-		_ interface{},
+		_ gtk.IWidget,
 		_ *gdk.DragContext,
 		_, _ int,
 		data *gtk.SelectionData,

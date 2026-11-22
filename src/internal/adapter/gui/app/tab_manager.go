@@ -120,7 +120,7 @@ func (tm *TabManager) GetTabNumberByName(name string) int {
 
 // ConnectReorderHandler wires the page-reordered signal so a notebook page reorder updates settings.Window.TabOrder.
 func (tm *TabManager) ConnectReorderHandler() {
-	tm.notebook.Connect("page-reordered", func() {
+	tm.notebook.Connect("page-reordered", func(_ *gtk.Notebook, _ gtk.IWidget, _ uint) {
 		if !widgets.IsAlive(tm.window) {
 			return
 		}
@@ -139,8 +139,8 @@ func (tm *TabManager) ConnectSwitchHandler() {
 	tm.notebook.Connect(
 		"switch-page",
 		func(
-			_ any,
-			_ any,
+			_ *gtk.Notebook,
+			_ gtk.IWidget,
 			pageNum uint,
 		) {
 			if !widgets.IsAlive(tm.window) {

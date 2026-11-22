@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/gotk3/gotk3/gdk"
 	"github.com/gotk3/gotk3/glib"
 	"github.com/gotk3/gotk3/gtk"
 	"github.com/inhies/go-bytesize"
@@ -171,11 +172,13 @@ func (t *GenerateTab) setupHandlers() {
 		}
 	})
 	t.entryChecksum.Connect("changed", syncAlgorithmFromPath)
-	t.entryChecksum.Connect("focus_out_event", func() {
+	t.entryChecksum.Connect("focus-out-event", func(_ *gtk.Entry, _ *gdk.Event) bool {
 		checksumPath, _ := t.entryChecksum.GetText()
 		if _, err := algorithm.AlgorithmFromExtension(checksumPath); err != nil {
 			onAlgorithmChanged()
 		}
+
+		return false
 	})
 	t.StartButton.Connect("clicked", t.onStart)
 	t.StopButton.Connect("clicked", t.CancelOperation)

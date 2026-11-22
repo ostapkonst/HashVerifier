@@ -1,6 +1,8 @@
 package widgets
 
 import (
+	"runtime"
+
 	"github.com/gotk3/gotk3/gtk"
 )
 
@@ -119,6 +121,7 @@ func (c *ColumnConfig) SuspendSort(treeView *gtk.TreeView) func() {
 	var states []columnState
 
 	columns := treeView.GetColumns()
+	defer runtime.KeepAlive(columns)
 	for l := columns; l != nil; l = l.Next() {
 		col, ok := l.Data().(*gtk.TreeViewColumn)
 		if !ok {
@@ -151,6 +154,7 @@ func (c *ColumnConfig) SuspendSort(treeView *gtk.TreeView) func() {
 // of keeping widths grown by a previous run. Must be called on the GTK thread.
 func ResetColumnWidths(treeView *gtk.TreeView) {
 	columns := treeView.GetColumns()
+	defer runtime.KeepAlive(columns)
 
 	for l := columns; l != nil; l = l.Next() {
 		col, ok := l.Data().(*gtk.TreeViewColumn)
@@ -166,6 +170,7 @@ func ResetColumnWidths(treeView *gtk.TreeView) {
 
 func getColumnOrder(treeView *gtk.TreeView, titleToName map[string]string) []string {
 	columns := treeView.GetColumns()
+	defer runtime.KeepAlive(columns)
 	result := make([]string, 0)
 
 	for l := columns; l != nil; l = l.Next() {
@@ -189,6 +194,7 @@ func applyColumnOrder(treeView *gtk.TreeView, order []string, titleToName map[st
 	}
 
 	columns := treeView.GetColumns()
+	defer runtime.KeepAlive(columns)
 	columnMap := make(map[string]*gtk.TreeViewColumn)
 
 	var current []*gtk.TreeViewColumn
@@ -246,6 +252,7 @@ func getColumnTitle(col *gtk.TreeViewColumn, titleToName map[string]string) stri
 
 func getSortState(treeView *gtk.TreeView, titleToName map[string]string) (string, gtk.SortType) {
 	columns := treeView.GetColumns()
+	defer runtime.KeepAlive(columns)
 	for l := columns; l != nil; l = l.Next() {
 		col, ok := l.Data().(*gtk.TreeViewColumn)
 		if !ok {
@@ -280,6 +287,7 @@ func applySortState(treeView *gtk.TreeView, columnName string, order gtk.SortTyp
 	}
 
 	columns := treeView.GetColumns()
+	defer runtime.KeepAlive(columns)
 	for l := columns; l != nil; l = l.Next() {
 		col, ok := l.Data().(*gtk.TreeViewColumn)
 		if !ok {

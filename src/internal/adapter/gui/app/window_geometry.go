@@ -90,10 +90,10 @@ func (wg *WindowGeometry) Save() {
 // ConnectEvents wires the window-state/configure events to keep the cached normal-state
 // geometry fresh; the final capture happens once, in the app shutdown callback.
 func (wg *WindowGeometry) ConnectEvents() {
-	wg.window.Connect("window-state-event", func(_ *gtk.Window, event *gdk.Event) {
+	wg.window.Connect("window-state-event", func(_ *gtk.Window, event *gdk.Event) bool {
 		wsEvent := gdk.EventWindowStateNewFromEvent(event)
 		if wsEvent == nil {
-			return
+			return false
 		}
 
 		newState := wsEvent.NewWindowState()
@@ -105,8 +105,10 @@ func (wg *WindowGeometry) ConnectEvents() {
 		default:
 			wg.windowState = settings.WindowStateNormal
 		}
+
+		return false
 	})
-	wg.window.Connect("configure-event", func() {
+	wg.window.Connect("configure-event", func(_ *gtk.Window, _ *gdk.Event) bool {
 		if wg.windowState == settings.WindowStateNormal {
 			width, height := wg.window.GetSize()
 			x, y := wg.window.GetPosition()
@@ -115,5 +117,7 @@ func (wg *WindowGeometry) ConnectEvents() {
 			wg.normalX = x
 			wg.normalY = y
 		}
+
+		return false
 	})
 }
