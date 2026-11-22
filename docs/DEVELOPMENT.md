@@ -137,6 +137,15 @@ The codebase follows a layered architecture:
   - Both adapters share the same logical structure: **entry + `base/` for cross-cutting helpers + one package per use-case**.
 - **`appmeta/`** — Application identity (`Name`, `Version`, `Link`) and checksum-file header/footer formatters; `Version` is overridden via `-ldflags` at build time.
 
+## Path Boundaries
+
+Raw path strings are allowed only at input boundaries: CLI, GTK entries/model, URI-list. Convert immediately and keep typed paths across layers:
+
+- **`fs.CleanPath`** — a host path, cleaned but not necessarily absolute;
+- **`checksum.Path`** — a path inside a checksum file, never a host path.
+
+Use `fs.NewCleanPath`, `fs.NewOptionalCleanPath`, or `fs.CleanPathFromTrusted` at the boundary; stringify only for APIs that require it. Basenames, filter patterns, and GTK tree-path indices remain strings.
+
 ## Technologies
 
 - **Language:** Go 1.25
