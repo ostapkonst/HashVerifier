@@ -118,10 +118,7 @@ func SelectFilesDialog(parent *gtk.Window, title, folder string) ([]string, bool
 	defer dialog.Destroy()
 
 	dialog.SetSelectMultiple(true)
-
-	if folder != "" {
-		dialog.SetCurrentFolder(folder)
-	}
+	dialog.SetCurrentFolder(folder)
 
 	if dialog.Run() != gtk.RESPONSE_ACCEPT {
 		return nil, false
@@ -154,7 +151,6 @@ func OpenFileDialog(parent *gtk.Window, title, path string) (string, bool) {
 	folder, filename := SplitPath(path)
 	dialog.SetCurrentFolder(folder)
 	dialog.SetCurrentName(filename)
-
 	AddFileFilters(dialog, filename)
 
 	if dialog.Run() == gtk.RESPONSE_ACCEPT {
