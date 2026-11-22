@@ -10,6 +10,8 @@ import (
 	"github.com/gotk3/gotk3/gdk"
 	"github.com/gotk3/gotk3/gtk"
 	"github.com/rs/zerolog/log"
+
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // dragActionNone is GDK_ACTION_NONE: the destination accepts no action, so GTK shows the
@@ -19,12 +21,12 @@ const dragActionNone gdk.DragAction = 0
 // DropTarget wires a text/uri-list drop destination on a widget and reports every dropped local path.
 type DropTarget struct {
 	widget      gtk.IWidget
-	onPathsDrop func(paths []string)
+	onPathsDrop func(paths []fs.CleanPath)
 	targets     []gtk.TargetEntry
 }
 
 // NewDropTarget binds a drop dispatcher to widget; onPathsDrop receives every valid local path from a drop.
-func NewDropTarget(widget gtk.IWidget, onPathsDrop func(paths []string)) *DropTarget {
+func NewDropTarget(widget gtk.IWidget, onPathsDrop func(paths []fs.CleanPath)) *DropTarget {
 	return &DropTarget{
 		widget:      widget,
 		onPathsDrop: onPathsDrop,
@@ -85,8 +87,8 @@ func (d *DropTarget) DisableDropOnInputWidgets(root gtk.IWidget) {
 
 // parseURIList extracts every valid local path from a text/uri-list payload, skipping blank and
 // '#' lines. The payload is split on newlines only; a NUL-separated list is not parsed.
-func parseURIList(content string) []string {
-	var paths []string
+func parseURIList(content string) []fs.CleanPath {
+	var paths []fs.CleanPath
 
 	for _, line := range strings.Split(content, "\n") {
 		line = strings.TrimSpace(line)
@@ -94,14 +96,16 @@ func parseURIList(content string) []string {
 			continue
 		}
 
-		path, err := uriToFilePath(line)
+		rawPath, err := uriToFilePath(line)
 		if err != nil {
 			log.Warn().Err(err).Str("uri", line).Msg("Failed to convert URI to file path")
 
 			continue
 		}
 
-		paths = append(paths, path)
+		if path := fs.NewOptionalCleanPath(rawPath); !path.IsZero() {
+			paths = append(paths, path)
+		}
 	}
 
 	return paths

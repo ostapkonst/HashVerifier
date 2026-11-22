@@ -15,14 +15,14 @@ import (
 )
 
 // ChangeFileExtension returns filename with its existing extension replaced by ext (or appended when none).
-func ChangeFileExtension(filename, ext string) string {
-	if filename == "" {
-		return ""
+func ChangeFileExtension(filename fs.CleanPath, ext string) fs.CleanPath {
+	if filename.IsZero() {
+		return fs.CleanPath{}
 	}
 
-	filenameWithoutExtension := strings.TrimSuffix(filename, filepath.Ext(filename))
+	filenameWithoutExtension := strings.TrimSuffix(filename.String(), filepath.Ext(filename.String()))
 
-	return filenameWithoutExtension + ext
+	return fs.CleanPathFromTrusted(filenameWithoutExtension + ext)
 }
 
 // GenChecksumFilename returns directory+ext for hierarchical output; the zero CleanPath when
@@ -86,14 +86,14 @@ func ScrollListToTop(treeView *gtk.TreeView) {
 	treeView.ScrollToCell(path, nil, true, 0.0, 0.0)
 }
 
-// SplitPath returns the directory and base filename; both "" when fullPath is "" (lets callers skip empty checks).
-func SplitPath(fullPath string) (directory, filename string) {
-	if fullPath == "" {
-		return "", ""
+// SplitPath returns the directory and base filename; both are empty when fullPath is zero.
+func SplitPath(fullPath fs.CleanPath) (directory fs.CleanPath, filename string) {
+	if fullPath.IsZero() {
+		return fs.CleanPath{}, ""
 	}
 
-	directory = filepath.Dir(fullPath)
-	filename = filepath.Base(fullPath)
+	directory = fs.CleanPathFromTrusted(filepath.Dir(fullPath.String()))
+	filename = filepath.Base(fullPath.String())
 
 	return directory, filename
 }

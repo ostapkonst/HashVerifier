@@ -7,6 +7,8 @@ import (
 	"github.com/gotk3/gotk3/gdk"
 	"github.com/gotk3/gotk3/gtk"
 	"github.com/rs/zerolog/log"
+
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // ContextMenuProvider builds a right-click context menu over a TreeView, optionally with
@@ -60,7 +62,7 @@ func (p *ContextMenuProvider) ConnectRightClick(onShowMenu func()) {
 func (p *ContextMenuProvider) CreateMenuWithReveal(
 	fullPathIdx int,
 	columnLabels []string,
-	onReveal func(fullPath string),
+	onReveal func(fullPath fs.CleanPath),
 ) {
 	revealItem, err := gtk.MenuItemNewWithLabel("Show in Explorer")
 	if err != nil {
@@ -79,7 +81,7 @@ func (p *ContextMenuProvider) CreateMenuWithReveal(
 		}
 
 		if onReveal != nil {
-			onReveal(fullPath)
+			onReveal(fs.CleanPathFromTrusted(fullPath))
 		}
 	})
 

@@ -7,6 +7,7 @@ import (
 	"github.com/gotk3/gotk3/gtk"
 
 	"github.com/ostapkonst/HashVerifier/internal/domain/algorithm"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // maxErrorDialogRunes caps the message shown by ShowError so a long error chain
@@ -43,13 +44,13 @@ func truncateForDialog(s string) string {
 }
 
 // ShowConfirmOverwriteDialog asks the user to overwrite an existing file and returns true only on Yes.
-func ShowConfirmOverwriteDialog(parent *gtk.Window, filename string) bool {
+func ShowConfirmOverwriteDialog(parent *gtk.Window, filename fs.CleanPath) bool {
 	dialog := gtk.MessageDialogNew(
 		parent,
 		gtk.DIALOG_MODAL,
 		gtk.MESSAGE_WARNING,
 		gtk.BUTTONS_YES_NO,
-		"File already exists:\n%s\n\nDo you want to overwrite it?", filename,
+		"File already exists:\n%s\n\nDo you want to overwrite it?", filename.String(),
 	)
 	defer dialog.Destroy()
 
@@ -75,7 +76,7 @@ func ShowConfirmDialog(parent *gtk.Window, title, message string) bool {
 }
 
 // SelectDirectoryDialog opens a modal folder picker seeded at folder; the bool is true only when the user accepts.
-func SelectDirectoryDialog(parent *gtk.Window, title, folder string) (string, bool) {
+func SelectDirectoryDialog(parent *gtk.Window, title string, folder fs.CleanPath) (fs.CleanPath, bool) {
 	dialog, err := gtk.FileChooserDialogNewWith2Buttons(
 		title,
 		parent,
@@ -90,19 +91,18 @@ func SelectDirectoryDialog(parent *gtk.Window, title, folder string) (string, bo
 	}
 	defer dialog.Destroy()
 
-	dialog.SetCurrentFolder(folder)
+	dialog.SetCurrentFolder(folder.String())
 
 	if dialog.Run() == gtk.RESPONSE_ACCEPT {
-		dir := dialog.GetFilename()
-		return dir, true
+		return fs.NewOptionalCleanPath(dialog.GetFilename()), true
 	}
 
-	return "", false
+	return fs.CleanPath{}, false
 }
 
 // SelectFilesDialog opens a modal multi-file picker seeded at folder and returns the chosen paths;
 // the bool is true only when the user accepts. An empty folder leaves the chooser at its default.
-func SelectFilesDialog(parent *gtk.Window, title, folder string) ([]string, bool) {
+func SelectFilesDialog(parent *gtk.Window, title string, folder fs.CleanPath) ([]fs.CleanPath, bool) {
 	dialog, err := gtk.FileChooserDialogNewWith2Buttons(
 		title,
 		parent,
@@ -118,22 +118,30 @@ func SelectFilesDialog(parent *gtk.Window, title, folder string) ([]string, bool
 	defer dialog.Destroy()
 
 	dialog.SetSelectMultiple(true)
-	dialog.SetCurrentFolder(folder)
+	dialog.SetCurrentFolder(folder.String())
 
 	if dialog.Run() != gtk.RESPONSE_ACCEPT {
 		return nil, false
 	}
 
-	files, err := dialog.GetFilenames()
+	rawFiles, err := dialog.GetFilenames()
 	if err != nil {
 		MustWidget("FileChooserDialog", "SelectFilesDialog:GetFilenames", err)
+	}
+
+	files := make([]fs.CleanPath, 0, len(rawFiles))
+
+	for _, rawFile := range rawFiles {
+		if path := fs.NewOptionalCleanPath(rawFile); !path.IsZero() {
+			files = append(files, path)
+		}
 	}
 
 	return files, true
 }
 
 // OpenFileDialog seeds the picker at path and infers algorithm filters from its extension; bool signals accept.
-func OpenFileDialog(parent *gtk.Window, title, path string) (string, bool) {
+func OpenFileDialog(parent *gtk.Window, title string, path fs.CleanPath) (fs.CleanPath, bool) {
 	dialog, err := gtk.FileChooserDialogNewWith2Buttons(
 		title,
 		parent,
@@ -149,20 +157,19 @@ func OpenFileDialog(parent *gtk.Window, title, path string) (string, bool) {
 	defer dialog.Destroy()
 
 	folder, filename := SplitPath(path)
-	dialog.SetCurrentFolder(folder)
+	dialog.SetCurrentFolder(folder.String())
 	dialog.SetCurrentName(filename)
 	AddFileFilters(dialog, filename)
 
 	if dialog.Run() == gtk.RESPONSE_ACCEPT {
-		file := dialog.GetFilename()
-		return file, true
+		return fs.NewOptionalCleanPath(dialog.GetFilename()), true
 	}
 
-	return "", false
+	return fs.CleanPath{}, false
 }
 
 // OpenAnyFileDialog seeds the picker at path with no extension filter; bool signals accept.
-func OpenAnyFileDialog(parent *gtk.Window, title, path string) (string, bool) {
+func OpenAnyFileDialog(parent *gtk.Window, title string, path fs.CleanPath) (fs.CleanPath, bool) {
 	dialog, err := gtk.FileChooserDialogNewWith2Buttons(
 		title,
 		parent,
@@ -178,19 +185,18 @@ func OpenAnyFileDialog(parent *gtk.Window, title, path string) (string, bool) {
 	defer dialog.Destroy()
 
 	folder, filename := SplitPath(path)
-	dialog.SetCurrentFolder(folder)
+	dialog.SetCurrentFolder(folder.String())
 	dialog.SetCurrentName(filename)
 
 	if dialog.Run() == gtk.RESPONSE_ACCEPT {
-		file := dialog.GetFilename()
-		return file, true
+		return fs.NewOptionalCleanPath(dialog.GetFilename()), true
 	}
 
-	return "", false
+	return fs.CleanPath{}, false
 }
 
 // SaveFileDialog seeds the save-as picker at path; ext narrows the filter to that algorithm when known.
-func SaveFileDialog(parent *gtk.Window, title, path, ext string) (string, bool) {
+func SaveFileDialog(parent *gtk.Window, title string, path fs.CleanPath, ext string) (fs.CleanPath, bool) {
 	dialog, err := gtk.FileChooserDialogNewWith2Buttons(
 		title,
 		parent,
@@ -206,7 +212,7 @@ func SaveFileDialog(parent *gtk.Window, title, path, ext string) (string, bool) 
 	defer dialog.Destroy()
 
 	folder, filename := SplitPath(path)
-	dialog.SetCurrentFolder(folder)
+	dialog.SetCurrentFolder(folder.String())
 	dialog.SetCurrentName(filename)
 
 	if ext != "" {
@@ -227,9 +233,8 @@ func SaveFileDialog(parent *gtk.Window, title, path, ext string) (string, bool) 
 	}
 
 	if dialog.Run() == gtk.RESPONSE_ACCEPT {
-		file := dialog.GetFilename()
-		return file, true
+		return fs.NewOptionalCleanPath(dialog.GetFilename()), true
 	}
 
-	return "", false
+	return fs.CleanPath{}, false
 }

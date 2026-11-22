@@ -5,6 +5,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/ostapkonst/HashVerifier/internal/adapter/gui/widgets"
+	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
 // DragAndDrop wires GTK drag-and-drop on the main window to a single-path drop callback: the
@@ -14,9 +15,9 @@ type DragAndDrop struct {
 }
 
 // NewDragAndDrop binds a drag-and-drop dispatcher to the window and the single-path drop callback.
-func NewDragAndDrop(window *gtk.Window, onPathDrop func(path string)) *DragAndDrop {
+func NewDragAndDrop(window *gtk.Window, onPathDrop func(path fs.CleanPath)) *DragAndDrop {
 	return &DragAndDrop{
-		target: widgets.NewDropTarget(window, func(paths []string) {
+		target: widgets.NewDropTarget(window, func(paths []fs.CleanPath) {
 			if len(paths) == 0 {
 				return
 			}

@@ -127,31 +127,33 @@ func (t *GenerateTab) getLabels() {
 
 func (t *GenerateTab) setupHandlers() {
 	t.btnBrowseDir.Connect("clicked", func() {
-		path, _ := t.entryDir.GetText()
+		rawPath, _ := t.entryDir.GetText()
+		path := fs.NewOptionalCleanPath(rawPath)
+
 		if dir, ok := widgets.SelectDirectoryDialog(t.Window, "Select Source Directory", path); ok {
-			dirPath, err := fs.NewCleanPath(dir)
-			if err != nil {
+			if dir.IsZero() {
 				widgets.ShowError(t.Window, "Invalid Source Path", "Selected directory path is empty.")
 
 				return
 			}
 
-			t.entryDir.SetText(dirPath.String())
+			t.entryDir.SetText(dir.String())
 
 			extension := t.cmbTxtAlgorithm.GetActiveID()
 			if t.chkBtnFlatPaths.GetActive() {
-				t.entryChecksum.SetText(widgets.GenChecksumFilenameFlat(dirPath, extension).String())
+				t.entryChecksum.SetText(widgets.GenChecksumFilenameFlat(dir, extension).String())
 			} else {
-				t.entryChecksum.SetText(widgets.GenChecksumFilename(dirPath, extension).String())
+				t.entryChecksum.SetText(widgets.GenChecksumFilename(dir, extension).String())
 			}
 		}
 	})
 
 	onAlgorithmChanged := func() {
 		extension := t.cmbTxtAlgorithm.GetActiveID()
-		path, _ := t.entryChecksum.GetText()
+		rawPath, _ := t.entryChecksum.GetText()
+		path := fs.NewOptionalCleanPath(rawPath)
 		file := widgets.ChangeFileExtension(path, extension)
-		t.entryChecksum.SetText(file)
+		t.entryChecksum.SetText(file.String())
 	}
 
 	syncAlgorithmFromPath := func() {
@@ -162,11 +164,17 @@ func (t *GenerateTab) setupHandlers() {
 	}
 
 	t.btnSaveChk.Connect("clicked", func() {
-		checksumPath, _ := t.entryChecksum.GetText()
-		if file, ok := widgets.SaveFileDialog(t.Window, "Save Checksum File", checksumPath, ""); ok {
-			t.entryChecksum.SetText(file)
+		rawPath, _ := t.entryChecksum.GetText()
+		path := fs.NewOptionalCleanPath(rawPath)
 
-			if _, err := algorithm.AlgorithmFromExtension(file); err != nil {
+		if file, ok := widgets.SaveFileDialog(t.Window, "Save Checksum File", path, ""); ok {
+			if file.IsZero() {
+				return
+			}
+
+			t.entryChecksum.SetText(file.String())
+
+			if _, err := algorithm.AlgorithmFromExtension(file.String()); err != nil {
 				onAlgorithmChanged()
 			}
 		}
@@ -499,7 +507,7 @@ func (t *GenerateTab) updateLiveStatus(stats result.GeneratorStats) {
 func (t *GenerateTab) confirmOverwriteIfNeeded(outputFile fs.CleanPath) bool {
 	if err := fs.ShouldOverwrite(outputFile, false); err != nil {
 		if errors.Is(err, fs.ErrRefuseOverwrite) {
-			return widgets.ShowConfirmOverwriteDialog(t.Window, outputFile.String())
+			return widgets.ShowConfirmOverwriteDialog(t.Window, outputFile)
 		}
 
 		widgets.ShowError(t.Window, "Invalid Output Path", err.Error())
@@ -554,9 +562,9 @@ func (t *GenerateTab) setupContextMenu() {
 	t.contextMenuProvider.ConnectRightClick(t.contextMenuProvider.ShowMenu)
 }
 
-func (t *GenerateTab) revealSelectedFile(fullPath string) {
+func (t *GenerateTab) revealSelectedFile(fullPath fs.CleanPath) {
 	crash.Go("generateTab.revealSelectedFile", func() {
-		if err := reveal.Reveal(t.Ctx, fs.CleanPathFromTrusted(fullPath)); err != nil {
+		if err := reveal.Reveal(t.Ctx, fullPath); err != nil {
 			widgets.IdleAdd(t.Window, func() {
 				widgets.ShowError(t.Window, "Reveal Error",
 					fmt.Sprintf("Failed to open file manager:\n%v", err))

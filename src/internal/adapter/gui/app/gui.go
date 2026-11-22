@@ -87,7 +87,7 @@ func Run(path string, noConfig bool) error {
 		app.window.HandlerDisconnect(mapHandle)
 		widgets.IdleAdd(app.window, func() {
 			app.showFlatpakWarningIfNeeded()
-			app.fillTabAndSwitch(path)
+			app.fillTabAndSwitchRaw(path)
 		})
 
 		return false
@@ -99,7 +99,7 @@ func Run(path string, noConfig bool) error {
 	// AppKit on the main thread's run loop; Install before gtk.Main so startup opens land.
 	opendocs.Install(func(p fs.CleanPath) {
 		widgets.IdleAdd(app.window, func() {
-			app.fillTabAndSwitch(p.String())
+			app.fillTabAndSwitch(p)
 			// macOS activates the app on an open-document event but does not restore a
 			// minimized window; Present deiconifies and raises it.
 			app.window.Present()
@@ -146,7 +146,7 @@ func Run(path string, noConfig bool) error {
 	return base.MapShutdownError(<-errc)
 }
 
-func (a *App) fillTabAndSwitch(path string) {
+func (a *App) fillTabAndSwitchRaw(path string) {
 	if a.runGate.IsLocked() {
 		return
 	}
@@ -157,25 +157,43 @@ func (a *App) fillTabAndSwitch(path string) {
 		return
 	}
 
+	a.applyPath(pathType, resolvedPath)
+}
+
+func (a *App) fillTabAndSwitch(path fs.CleanPath) {
+	if a.runGate.IsLocked() {
+		return
+	}
+
+	pathType, err := a.pathResolver.ResolvePath(path)
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to fill tab because of invalid path")
+		return
+	}
+
+	a.applyPath(pathType, path)
+}
+
+func (a *App) applyPath(pathType PathType, path fs.CleanPath) {
 	switch pathType {
 	case PathTypeDirectory:
-		if err := a.generateTab.Fill(resolvedPath); err != nil {
-			log.Warn().Err(err).Str("path", resolvedPath.String()).Msg("Failed to fill Generate tab")
+		if err := a.generateTab.Fill(path); err != nil {
+			log.Warn().Err(err).Str("path", path.String()).Msg("Failed to fill Generate tab")
 		}
 
 		a.tabManager.ApplySelectedPage(a.tabManager.GetTabNumberByName("generate"))
 		a.generateTab.FocusMainAction()
 	case PathTypeFile:
-		if _, err := algorithm.ResolveAlgorithmFromFile(resolvedPath.String()); err == nil {
-			if err := a.verifyTab.Fill(resolvedPath); err != nil {
-				log.Warn().Err(err).Str("path", resolvedPath.String()).Msg("Failed to fill Verify tab")
+		if _, err := algorithm.ResolveAlgorithmFromFile(path.String()); err == nil {
+			if err := a.verifyTab.Fill(path); err != nil {
+				log.Warn().Err(err).Str("path", path.String()).Msg("Failed to fill Verify tab")
 			}
 
 			a.tabManager.ApplySelectedPage(a.tabManager.GetTabNumberByName("verify"))
 			a.verifyTab.FocusMainAction()
 		} else {
-			if err := a.hashTab.Fill(resolvedPath); err != nil {
-				log.Warn().Err(err).Str("path", resolvedPath.String()).Msg("Failed to fill Hash tab")
+			if err := a.hashTab.Fill(path); err != nil {
+				log.Warn().Err(err).Str("path", path.String()).Msg("Failed to fill Hash tab")
 			}
 
 			a.tabManager.ApplySelectedPage(a.tabManager.GetTabNumberByName("hash"))
@@ -262,7 +280,9 @@ func (a *App) initUI() error {
 	a.tabManager = NewTabManager(a.notebook, a.window, a.settings)
 	a.windowGeom = NewWindowGeometry(a.window, a.settings)
 	a.pathResolver = NewPathResolver()
-	a.dragAndDrop = NewDragAndDrop(a.window, a.fillTabAndSwitch)
+	a.dragAndDrop = NewDragAndDrop(a.window, func(path fs.CleanPath) {
+		a.fillTabAndSwitch(path)
+	})
 
 	a.runGate.OnChange = func(locked bool) {
 		a.generateTab.SetStartEnabled(!locked)

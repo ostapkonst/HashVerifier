@@ -51,19 +51,30 @@ func (pr *PathResolver) Resolve(path string) (PathType, fs.CleanPath, error) {
 		return PathTypeDirectory, fs.NewOptionalCleanPath(filepath.Dir(cwd)), nil
 	}
 
-	fileInfo, err := os.Stat(cleanPath)
+	resolved := fs.NewOptionalCleanPath(cleanPath)
+
+	pathType, err := pr.ResolvePath(resolved)
 	if err != nil {
-		return PathTypeInvalid, fs.CleanPath{}, fmt.Errorf("failed to access path: %w", err)
+		return PathTypeInvalid, fs.CleanPath{}, err
 	}
 
-	resolved := fs.NewOptionalCleanPath(cleanPath)
-	if resolved.IsZero() {
-		return PathTypeInvalid, fs.CleanPath{}, fmt.Errorf("empty path")
+	return pathType, resolved, nil
+}
+
+// ResolvePath classifies an already-normalized path without re-cleaning it.
+func (pr *PathResolver) ResolvePath(path fs.CleanPath) (PathType, error) {
+	if path.IsZero() {
+		return PathTypeInvalid, nil
+	}
+
+	fileInfo, err := os.Stat(path.String())
+	if err != nil {
+		return PathTypeInvalid, fmt.Errorf("failed to access path: %w", err)
 	}
 
 	if fileInfo.IsDir() {
-		return PathTypeDirectory, resolved, nil
+		return PathTypeDirectory, nil
 	}
 
-	return PathTypeFile, resolved, nil
+	return PathTypeFile, nil
 }

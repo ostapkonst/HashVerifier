@@ -102,9 +102,11 @@ func (t *VerifyTab) getLabels() {
 
 func (t *VerifyTab) setupHandlers() {
 	t.btnBrowseChk.Connect("clicked", func() {
-		path, _ := t.entryChecksum.GetText()
+		rawPath, _ := t.entryChecksum.GetText()
+		path := fs.NewOptionalCleanPath(rawPath)
+
 		if file, ok := widgets.OpenFileDialog(t.Window, "Select Checksum File", path); ok {
-			t.entryChecksum.SetText(file)
+			t.entryChecksum.SetText(file.String())
 			t.onEntryChecksumChanged(true, t.onStart)
 		}
 	})
@@ -403,9 +405,9 @@ func (t *VerifyTab) setupContextMenu() {
 	t.contextMenuProvider.ConnectRightClick(t.contextMenuProvider.ShowMenu)
 }
 
-func (t *VerifyTab) revealSelectedFile(fullPath string) {
+func (t *VerifyTab) revealSelectedFile(fullPath fs.CleanPath) {
 	crash.Go("verifyTab.revealSelectedFile", func() {
-		if err := reveal.Reveal(t.Ctx, fs.CleanPathFromTrusted(fullPath)); err != nil {
+		if err := reveal.Reveal(t.Ctx, fullPath); err != nil {
 			widgets.IdleAdd(t.Window, func() {
 				widgets.ShowError(t.Window, "Reveal Error",
 					fmt.Sprintf("Failed to open file manager:\n%v", err))
@@ -418,14 +420,14 @@ func (t *VerifyTab) revealSelectedFile(fullPath string) {
 
 func (t *VerifyTab) onEntryChecksumChanged(updateActiveID bool, onStartFunc func()) {
 	rawPath, _ := t.entryChecksum.GetText()
-	path := fs.NewOptionalCleanPath(rawPath).String()
+	path := fs.NewOptionalCleanPath(rawPath)
 
-	_, extErr := algorithm.AlgorithmFromExtension(path)
+	_, extErr := algorithm.AlgorithmFromExtension(path.String())
 	foundByExt := extErr == nil
 
 	// Resolve through the shared chain (same as the app gate and CLI) so a routed
 	// file never lands on ".unknown"; foundByExt only drives combo sensitivity.
-	algo, err := algorithm.ResolveAlgorithmFromFile(path)
+	algo, err := algorithm.ResolveAlgorithmFromFile(path.String())
 	if err == nil {
 		t.cmbTxtAlgorithm.SetSensitive(!foundByExt)
 

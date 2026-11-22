@@ -124,17 +124,18 @@ func (t *HashTab) populateAlgorithmTable() {
 
 func (t *HashTab) setupHandlers() {
 	t.btnBrowseFile.Connect("clicked", func() {
-		path, _ := t.entryFile.GetText()
+		rawPath, _ := t.entryFile.GetText()
+		path := fs.NewOptionalCleanPath(rawPath)
+
 		if file, ok := widgets.OpenAnyFileDialog(t.Window, "Select File to Hash", path); ok {
-			cleanFile, err := fs.NewCleanPath(file)
-			if err != nil {
+			if file.IsZero() {
 				widgets.ShowError(t.Window, "Invalid Path", "Selected file path is empty.")
 
 				return
 			}
 
-			t.entryFile.SetText(cleanFile.String())
-			t.enableEmbeddedChecksumAlgorithm(cleanFile)
+			t.entryFile.SetText(file.String())
+			t.enableEmbeddedChecksumAlgorithm(file)
 
 			if t.chkHashOnOpen.GetActive() {
 				t.onStart()
@@ -289,21 +290,21 @@ func (t *HashTab) exportSelectedHash() {
 		return
 	}
 
-	defaultFolder := filepath.Dir(sourcePath.String())
+	defaultFolder, _ := widgets.SplitPath(sourcePath)
 	defaultName := "checksums" + extStr
+	defaultPath := fs.CleanPathFromTrusted(filepath.Join(defaultFolder.String(), defaultName))
 
-	saveRaw, ok := widgets.SaveFileDialog(
+	savePath, ok := widgets.SaveFileDialog(
 		t.Window,
 		"Export Hash as Checksum",
-		filepath.Join(defaultFolder, defaultName),
+		defaultPath,
 		extStr,
 	)
 	if !ok {
 		return
 	}
 
-	savePath, err := fs.NewCleanPath(saveRaw)
-	if err != nil {
+	if savePath.IsZero() {
 		widgets.ShowError(t.Window, "Export Hash", "Selected output path is empty.")
 
 		return
@@ -343,7 +344,7 @@ func (t *HashTab) exportSelectedHash() {
 
 	if err := fs.ShouldOverwrite(savePath, false); err != nil {
 		if errors.Is(err, fs.ErrRefuseOverwrite) {
-			if !widgets.ShowConfirmOverwriteDialog(t.Window, savePath.String()) {
+			if !widgets.ShowConfirmOverwriteDialog(t.Window, savePath) {
 				return
 			}
 		} else {
@@ -353,7 +354,8 @@ func (t *HashTab) exportSelectedHash() {
 		}
 	}
 
-	relPath := checksum.FromTrusted(filepath.Base(sourcePath.String()))
+	_, sourceName := widgets.SplitPath(sourcePath)
+	relPath := checksum.FromTrusted(sourceName)
 
 	// The hash of any file is computable; only writing it into a checksum line a parser
 	// cannot recover (SFV ';' comment / eaten trailing space) is refused, here at export time.
@@ -573,7 +575,9 @@ func (t *HashTab) enableEmbeddedChecksumAlgorithm(path fs.CleanPath) {
 		return
 	}
 
-	parsed, ok := format.Parse(filepath.Base(path.String()))
+	_, fileName := widgets.SplitPath(path)
+
+	parsed, ok := format.Parse(fileName)
 	if !ok {
 		return
 	}

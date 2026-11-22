@@ -536,8 +536,7 @@ func (d *DiscoverSourcesDialog) onAddFiles() {
 		return
 	}
 
-	for _, file := range files {
-		path := fs.NewOptionalCleanPath(file)
+	for _, path := range files {
 		if path.IsZero() {
 			continue
 		}
@@ -548,22 +547,16 @@ func (d *DiscoverSourcesDialog) onAddFiles() {
 
 func (d *DiscoverSourcesDialog) onAddFolder() {
 	folder, ok := SelectDirectoryDialog(d.parent, "Add Folder", d.firstFolder())
-	if !ok {
+	if !ok || folder.IsZero() {
 		return
 	}
 
-	path := fs.NewOptionalCleanPath(folder)
-	if path.IsZero() {
-		return
-	}
-
-	d.appendRow(path, isDirPath(path))
+	d.appendRow(folder, isDirPath(folder))
 }
 
 // onPathsDropped adds every dropped file or directory to the sources table; appendRow dedupes.
-func (d *DiscoverSourcesDialog) onPathsDropped(paths []string) {
-	for _, rawPath := range paths {
-		path := fs.NewOptionalCleanPath(rawPath)
+func (d *DiscoverSourcesDialog) onPathsDropped(paths []fs.CleanPath) {
+	for _, path := range paths {
 		if path.IsZero() {
 			continue
 		}
@@ -606,19 +599,21 @@ func (d *DiscoverSourcesDialog) onRemove() {
 }
 
 // firstFolder seeds the pickers at the parent directory of the first source, or its own
-// path when it is a directory; "" when the list is empty.
-func (d *DiscoverSourcesDialog) firstFolder() string {
+// path when it is a directory; the zero path when the list is empty.
+func (d *DiscoverSourcesDialog) firstFolder() fs.CleanPath {
 	iter, ok := d.store.GetIterFirst()
 	if !ok {
-		return ""
+		return fs.CleanPath{}
 	}
 
-	path, valid := ListStoreString(d.store, iter, discoverColPath)
-	if !valid || path == "" {
-		return ""
+	rawPath, valid := ListStoreString(d.store, iter, discoverColPath)
+	if !valid || rawPath == "" {
+		return fs.CleanPath{}
 	}
 
-	info, err := os.Stat(path)
+	path := fs.CleanPathFromTrusted(rawPath)
+
+	info, err := os.Stat(path.String())
 	if err == nil && info.IsDir() {
 		return path
 	}
