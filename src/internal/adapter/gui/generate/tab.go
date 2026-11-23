@@ -273,6 +273,12 @@ func (t *GenerateTab) onStart() {
 	lastStats := result.NewGeneratorStats()
 	currentIdx := int64(0)
 
+	// Register cancellation on the GTK thread before Stop becomes visible: a click after this
+	// point always finds a non-nil Cancel and is never a lost no-op; a possibly pre-canceled
+	// ctx makes the worker abort at its first ctx check, like an instant Stop.
+	ctx, cancel := context.WithCancel(t.Ctx)
+	t.SetCancel(cancel)
+
 	t.activateStopState()
 
 	// Wg.Add(1) immediately after the synchronous dialog accept so a shutdown during the async
@@ -282,9 +288,6 @@ func (t *GenerateTab) onStart() {
 	crash.Go("generateTab.onStart", func() {
 		defer t.Wg.Done()
 		defer t.CancelOperation()
-
-		ctx, cancel := context.WithCancel(t.Ctx)
-		t.SetCancel(cancel)
 
 		algo, err := algorithm.AlgorithmFromExtension(outputFile.String())
 		if err != nil {
