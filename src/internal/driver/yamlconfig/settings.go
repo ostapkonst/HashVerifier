@@ -619,7 +619,7 @@ func Reset() error {
 
 // EnsureSettingsFile creates the config directory and seeds settings.yaml with defaults
 // when the file is absent; an existing file is never touched, so edits and hand-written
-// settings survive. Used by `config edit`, whose editor cannot create a missing parent.
+// settings survive. Used by `config edit`, which hands the editor a file pre-filled with the defaults.
 func EnsureSettingsFile() error {
 	path, err := getSettingsPath()
 	if err != nil {

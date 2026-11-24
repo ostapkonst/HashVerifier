@@ -3,7 +3,7 @@
 // "./" and ".." resolution; no separator conversion). All consumers — CLI, GUI dialog, generator — share
 // that single normalization so every consumer observes identical matching semantics on a
 // given platform. A rule matches a top-level tree entry by name (the entry itself, and its
-// contents if it's a directory).
+// contents if it's a directory), or one exact relative path when it contains a separator.
 // Component-aware matching means "build" excludes "build/x" but not "build-tools/x". Case
 // handling follows the host OS convention: rules and walked paths are case-folded on Windows
 // and macOS, kept literal on Linux. This is not a per-volume filesystem check.

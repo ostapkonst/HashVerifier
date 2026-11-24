@@ -35,8 +35,8 @@ type CheckSumLine struct {
 }
 
 // ParseCheckSum reads the checksum file and returns its entries. Honors ctx cancellation.
-// Returned checksum paths are normalized (backslashes mapped to '/', then filepath.Clean), so a checksum
-// file written on Windows resolves on any host.
+// Returned checksum paths are normalized (backslashes mapped to '/', then filepath.Clean), so relative
+// paths written on Windows resolve on any host.
 func ParseCheckSum(ctx context.Context, filename fs.CleanPath, algoType algorithm.Algorithm) (lines []CheckSumLine, err error) {
 	select {
 	case <-ctx.Done():

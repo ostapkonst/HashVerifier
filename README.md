@@ -126,7 +126,7 @@ Download the DMG for your architecture:
 
 Open the DMG and drag `HashVerifier.app` to **Applications**. The app is self-contained (GTK3 is bundled) and registers file associations with icons for all supported checksum formats.
 
-> Prebuilt binaries are unsigned; first launch requires manual approval (right-click → Open, or System Settings → Privacy & Security → Open Anyway). If the launch is still blocked, remove the quarantine attribute: `xattr -dr com.apple.quarantine /Applications/HashVerifier.app`.
+> Prebuilt binaries are ad-hoc signed, but not Developer ID-signed or notarized; first launch requires manual approval (right-click → Open, or System Settings → Privacy & Security → Open Anyway). If the launch is still blocked, remove the quarantine attribute: `xattr -dr com.apple.quarantine /Applications/HashVerifier.app`.
 
 ## Usage
 
