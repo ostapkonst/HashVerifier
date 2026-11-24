@@ -133,12 +133,14 @@ func (t *VerifyTab) setupHandlers() {
 	})
 }
 
-func (t *VerifyTab) validateInputs(checksumFile fs.CleanPath) bool {
+// preflight validates the checksum file and resolves the algorithm the selector currently holds,
+// so an unknown algorithm is reported before the run starts.
+func (t *VerifyTab) preflight(checksumFile fs.CleanPath) (algorithm.Algorithm, bool) {
 	if err := verify.ValidateChecksumFile(checksumFile); err != nil {
 		widgets.ShowError(t.Window, "Invalid Checksum Path",
 			fmt.Sprintf("Checksum file is unavailable:\n%s", err))
 
-		return false
+		return algorithm.Unknown, false
 	}
 
 	algoID := t.cmbTxtAlgorithm.GetActiveID()
@@ -146,10 +148,18 @@ func (t *VerifyTab) validateInputs(checksumFile fs.CleanPath) bool {
 		widgets.ShowError(t.Window, "Unknown Algorithm",
 			"Cannot determine algorithm from file extension. Please select one manually.")
 
-		return false
+		return algorithm.Unknown, false
 	}
 
-	return true
+	algo, err := algorithm.AlgorithmFromExtension(algoID)
+	if err != nil {
+		widgets.ShowError(t.Window, "Verification Error",
+			fmt.Sprintf("Failed to resolve algorithm: %v", err))
+
+		return algorithm.Unknown, false
+	}
+
+	return algo, true
 }
 
 func (t *VerifyTab) onStart() {
@@ -166,47 +176,34 @@ func (t *VerifyTab) onStart() {
 		return
 	}
 
-	if !t.validateInputs(checksumFile) {
+	algo, ok := t.preflight(checksumFile)
+	if !ok {
 		return
 	}
-
-	// Widget reads must complete before the goroutine launches: GTK access off the main thread is UB.
-	algoID := t.cmbTxtAlgorithm.GetActiveID()
 
 	lastStats := result.NewVerifierStats()
 	currentIdx := int64(0)
 
-	// Register cancellation on the GTK thread before Stop becomes visible: a click after this
-	// point always finds a non-nil Cancel and is never a lost no-op; a possibly pre-canceled
-	// ctx makes the worker abort at its first ctx check, like an instant Stop.
-	ctx, cancel := context.WithCancel(t.Ctx)
-	t.SetCancel(cancel)
+	cfg := verify.VerifyStreamingConfig{
+		ChecksumFile: checksumFile,
+		Algorithm:    algo,
+	}
+
+	ctx, ok := t.BeginRun()
+	if !ok {
+		return
+	}
 
 	t.activateStopState()
 
-	// Wg.Add(1) immediately after the synchronous validation so a shutdown during the async
-	// setup below still waits for the goroutine and never leaks a started RunStream.
-	t.Wg.Add(1)
+	log.Info().
+		Str("checksum_file", cfg.ChecksumFile.String()).
+		Str("algorithm", cfg.Algorithm.String()).
+		Msg("Starting verification")
 
 	crash.Go("verifyTab.onStart", func() {
 		defer t.Wg.Done()
 		defer t.CancelOperation()
-
-		algo, err := algorithm.AlgorithmFromExtension(algoID)
-		if err != nil {
-			widgets.IdleAdd(t.Window, func() {
-				t.setStartState()
-				widgets.ShowError(t.Window, "Verification Error",
-					fmt.Sprintf("Failed to resolve algorithm: %v", err))
-			})
-
-			return
-		}
-
-		cfg := verify.VerifyStreamingConfig{
-			ChecksumFile: checksumFile,
-			Algorithm:    algo,
-		}
 
 		results, err := verify.VerifyChecksumsStreaming(ctx, cfg)
 		if err != nil {
@@ -217,11 +214,6 @@ func (t *VerifyTab) onStart() {
 
 			return
 		}
-
-		log.Info().
-			Str("checksum_file", checksumFile.String()).
-			Str("algorithm", cfg.Algorithm.String()).
-			Msg("Starting verification")
 
 		appendRows := func(items []verify.VerifyStreamingResult) {
 			// Sync idle: the producer waits for the insert, so the visible table and the

@@ -195,7 +195,7 @@ func (t *DiscoverTab) confirmRenameAction(sources []fs.CleanPath) bool {
 func (t *DiscoverTab) runDiscovery() {
 	sources := t.sourcePaths()
 
-	if !t.validateInputs(sources) {
+	if !t.preflight(sources) {
 		return
 	}
 
@@ -212,30 +212,34 @@ func (t *DiscoverTab) runDiscovery() {
 	lastStats := result.NewDiscovererStats()
 	currentIdx := int64(0)
 
-	// Register cancellation on the GTK thread before Stop becomes visible: a click after this
-	// point always finds a non-nil Cancel and is never a lost no-op; a possibly pre-canceled
-	// ctx makes the worker abort at its first ctx check, like an instant Stop.
-	ctx, cancel := context.WithCancel(t.Ctx)
-	t.SetCancel(cancel)
+	cfg := discover.DiscoverStreamingConfig{
+		Sources:             sources,
+		FollowSymbolicLinks: followSymlinks,
+		SkipHidden:          skipHidden,
+		FilesToScan:         filesToScan,
+		Action:              action,
+		NameFormat:          nameFormat,
+	}
+
+	ctx, ok := t.BeginRun()
+	if !ok {
+		return
+	}
 
 	t.activateStopState()
 
-	// Wg.Add(1) immediately after the synchronous validation so a shutdown during the async
-	// setup below still waits for the goroutine and never leaks a started RunStream.
-	t.Wg.Add(1)
+	log.Info().
+		Strs("sources", fs.PathStrings(cfg.Sources)).
+		Bool("follow_symbolic_links", cfg.FollowSymbolicLinks).
+		Bool("skip_hidden", cfg.SkipHidden).
+		Str("files_to_scan", string(cfg.FilesToScan)).
+		Str("action", string(cfg.Action)).
+		Str("name_format", cfg.NameFormat).
+		Msg("Starting discovery")
 
 	crash.Go("discoverTab.runDiscovery", func() {
 		defer t.Wg.Done()
 		defer t.CancelOperation()
-
-		cfg := discover.DiscoverStreamingConfig{
-			Sources:             sources,
-			FollowSymbolicLinks: followSymlinks,
-			SkipHidden:          skipHidden,
-			FilesToScan:         filesToScan,
-			Action:              action,
-			NameFormat:          nameFormat,
-		}
 
 		results, err := discover.DiscoverFilesStreaming(ctx, cfg)
 		if err != nil {
@@ -246,15 +250,6 @@ func (t *DiscoverTab) runDiscovery() {
 
 			return
 		}
-
-		log.Info().
-			Strs("sources", fs.PathStrings(cfg.Sources)).
-			Bool("follow_symbolic_links", cfg.FollowSymbolicLinks).
-			Bool("skip_hidden", cfg.SkipHidden).
-			Str("files_to_scan", string(cfg.FilesToScan)).
-			Str("action", string(cfg.Action)).
-			Str("name_format", cfg.NameFormat).
-			Msg("Starting discovery")
 
 		appendRows := func(items []discover.DiscoverStreamingResult) {
 			// Sync idle: the producer waits for the insert, so the visible table and the
@@ -352,7 +347,8 @@ func (t *DiscoverTab) runDiscovery() {
 	})
 }
 
-func (t *DiscoverTab) validateInputs(sources []fs.CleanPath) bool {
+// preflight validates the selected sources before the run starts.
+func (t *DiscoverTab) preflight(sources []fs.CleanPath) bool {
 	if err := discover.ValidateSources(sources); err != nil {
 		widgets.ShowError(t.Window, "Invalid Source Path",
 			fmt.Sprintf("Selected sources are unavailable:\n%s", err))

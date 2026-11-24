@@ -105,6 +105,21 @@ func (tb *TabBase) SetCancel(cancel context.CancelFunc) {
 	tb.Cancel = cancel
 }
 
+// BeginRun starts the tab's run: it re-checks the run gate after the tab's preflight dialogs,
+// registers the run's cancellation, and accounts for its worker. It returns false when another
+// tab grabbed the gate while a modal dialog pumped a nested GTK loop. Must run on the GTK thread.
+func (tb *TabBase) BeginRun() (context.Context, bool) {
+	if tb.RunActive() {
+		return nil, false
+	}
+
+	ctx, cancel := context.WithCancel(tb.Ctx)
+	tb.SetCancel(cancel)
+	tb.Wg.Add(1)
+
+	return ctx, true
+}
+
 // SetupColumnHandlers wires columns-changed and per-column clicked to onColumnChanged for reorders or header clicks.
 func (tb *TabBase) SetupColumnHandlers(treeView *gtk.TreeView, onColumnChanged func()) {
 	treeView.Connect("columns-changed", onColumnChanged)

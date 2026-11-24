@@ -590,7 +590,8 @@ func (t *HashTab) enableEmbeddedChecksumAlgorithm(path fs.CleanPath) {
 	}
 }
 
-func (t *HashTab) validateInputs(filePath fs.CleanPath) bool {
+// preflight validates the source file and the algorithm selection before the run starts.
+func (t *HashTab) preflight(filePath fs.CleanPath) bool {
 	if filePath.IsZero() {
 		widgets.ShowError(t.Window, "No File Selected", "Please select a file to hash.")
 
@@ -628,7 +629,7 @@ func (t *HashTab) onStart() {
 		return
 	}
 
-	if !t.validateInputs(filePath) {
+	if !t.preflight(filePath) {
 		return
 	}
 
@@ -636,26 +637,26 @@ func (t *HashTab) onStart() {
 
 	selectedAlgos := t.resolveSelectedAlgorithms()
 
-	// Register cancellation on the GTK thread before Stop becomes visible: a click after this
-	// point always finds a non-nil Cancel and is never a lost no-op; a possibly pre-canceled
-	// ctx makes the worker abort at its first ctx check, like an instant Stop.
-	ctx, cancel := context.WithCancel(t.Ctx)
-	t.SetCancel(cancel)
+	cfg := hash.HashConfig{
+		FilePath:   filePath,
+		Algorithms: selectedAlgos,
+	}
+
+	ctx, ok := t.BeginRun()
+	if !ok {
+		return
+	}
 
 	t.activateStopState()
 
-	// Wg.Add(1) immediately after the synchronous validation so a shutdown during the async
-	// setup below still waits for the goroutine and never leaks a started RunStream.
-	t.Wg.Add(1)
+	log.Info().
+		Str("file", cfg.FilePath.String()).
+		Strs("algorithms", algoNames(selectedAlgos)).
+		Msg("Starting hashing")
 
 	crash.Go("hashTab.onStart", func() {
 		defer t.Wg.Done()
 		defer t.CancelOperation()
-
-		cfg := hash.HashConfig{
-			FilePath:   filePath,
-			Algorithms: selectedAlgos,
-		}
 
 		results, err := hash.HashFileStreaming(ctx, cfg)
 		if err != nil {
@@ -666,11 +667,6 @@ func (t *HashTab) onStart() {
 
 			return
 		}
-
-		log.Info().
-			Str("file", filePath.String()).
-			Strs("algorithms", algoNames(selectedAlgos)).
-			Msg("Starting hashing")
 
 		widgets.RunStream(results, widgets.StreamBatchConfig[hash.HashStreamingResult]{
 			FlushSize:     widgets.StreamFlushSize,

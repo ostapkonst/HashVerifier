@@ -253,7 +253,8 @@ func (t *GenerateTab) onStart() {
 		return
 	}
 
-	if !t.validateInputs(inputDir, outputFile) {
+	algo, ok := t.preflight(inputDir, outputFile)
+	if !ok {
 		return
 	}
 
@@ -270,62 +271,53 @@ func (t *GenerateTab) onStart() {
 	skipHidden := t.chkBtnSkipHidden.GetActive()
 	excludeRules := append([]exclude.Rule(nil), t.excludeRules...)
 
+	var dirPrefix checksum.Path
+
+	if !flatPaths {
+		dirPrefix, err = walk.GetPrefixForFilesInChecksum(inputDir, outputFile)
+		if err != nil {
+			widgets.ShowError(t.Window, "Generation Error", fmt.Sprintf("Failed to get prefix: %v", err))
+
+			return
+		}
+	}
+
+	cfg := generate.GenerateStreamingConfig{
+		InputDir:            inputDir,
+		OutputFile:          outputFile,
+		Algorithm:           algo,
+		DirPrefix:           dirPrefix,
+		FollowSymbolicLinks: followSymlinks,
+		SortPaths:           sortPaths,
+		SkipHidden:          skipHidden,
+		ExcludeMatcher:      exclude.NewMatcher(excludeRules),
+	}
+
 	lastStats := result.NewGeneratorStats()
 	currentIdx := int64(0)
 
-	// Register cancellation on the GTK thread before Stop becomes visible: a click after this
-	// point always finds a non-nil Cancel and is never a lost no-op; a possibly pre-canceled
-	// ctx makes the worker abort at its first ctx check, like an instant Stop.
-	ctx, cancel := context.WithCancel(t.Ctx)
-	t.SetCancel(cancel)
+	ctx, ok := t.BeginRun()
+	if !ok {
+		return
+	}
 
 	t.activateStopState()
 
-	// Wg.Add(1) immediately after the synchronous dialog accept so a shutdown during the async
-	// setup below still waits for the goroutine and never leaks a started RunStream.
-	t.Wg.Add(1)
+	log.Info().
+		Str("input_dir", cfg.InputDir.String()).
+		Str("output_file", cfg.OutputFile.String()).
+		Str("algorithm", cfg.Algorithm.String()).
+		Str("dir_prefix", cfg.DirPrefix.String()).
+		Bool("follow_symbolic_links", cfg.FollowSymbolicLinks).
+		Bool("sort_paths", cfg.SortPaths).
+		Bool("skip_hidden", cfg.SkipHidden).
+		Bool("flat_paths", flatPaths).
+		Strs("exclude", exclude.RuleStrings(excludeRules)).
+		Msg("Starting generation")
 
 	crash.Go("generateTab.onStart", func() {
 		defer t.Wg.Done()
 		defer t.CancelOperation()
-
-		algo, err := algorithm.AlgorithmFromExtension(outputFile.String())
-		if err != nil {
-			widgets.IdleAdd(t.Window, func() {
-				t.setStartState()
-				widgets.ShowError(t.Window, "Generation Error",
-					fmt.Sprintf("Failed to resolve algorithm: %v", err))
-			})
-
-			return
-		}
-
-		var dirPrefix checksum.Path
-
-		if !flatPaths {
-			var err error
-
-			dirPrefix, err = walk.GetPrefixForFilesInChecksum(inputDir, outputFile)
-			if err != nil {
-				widgets.IdleAdd(t.Window, func() {
-					t.setStartState()
-					widgets.ShowError(t.Window, "Generation Error", fmt.Sprintf("Failed to get prefix: %v", err))
-				})
-
-				return
-			}
-		}
-
-		cfg := generate.GenerateStreamingConfig{
-			InputDir:            inputDir,
-			OutputFile:          outputFile,
-			Algorithm:           algo,
-			DirPrefix:           dirPrefix,
-			FollowSymbolicLinks: followSymlinks,
-			SortPaths:           sortPaths,
-			SkipHidden:          skipHidden,
-			ExcludeMatcher:      exclude.NewMatcher(excludeRules),
-		}
 
 		results, err := generate.GenerateChecksumsStreamingToFile(ctx, cfg)
 		if err != nil {
@@ -336,18 +328,6 @@ func (t *GenerateTab) onStart() {
 
 			return
 		}
-
-		log.Info().
-			Str("input_dir", inputDir.String()).
-			Str("output_file", outputFile.String()).
-			Str("algorithm", cfg.Algorithm.String()).
-			Str("dir_prefix", cfg.DirPrefix.String()).
-			Bool("follow_symbolic_links", cfg.FollowSymbolicLinks).
-			Bool("sort_paths", cfg.SortPaths).
-			Bool("skip_hidden", cfg.SkipHidden).
-			Bool("flat_paths", flatPaths).
-			Strs("exclude", exclude.RuleStrings(excludeRules)).
-			Msg("Starting generation")
 
 		appendRows := func(items []generate.GenerateStreamingResult) {
 			// Sync idle: the producer waits for the insert, so the visible table and the
@@ -578,22 +558,25 @@ func (t *GenerateTab) revealSelectedFile(fullPath fs.CleanPath) {
 	})
 }
 
-func (t *GenerateTab) validateInputs(inputDir, outputFile fs.CleanPath) bool {
+// preflight validates the source directory and resolves the algorithm from the checksum file
+// extension, the GUI's rule: the selector never overrides the output name.
+func (t *GenerateTab) preflight(inputDir, outputFile fs.CleanPath) (algorithm.Algorithm, bool) {
 	if err := generate.ValidateInputDir(inputDir); err != nil {
 		widgets.ShowError(t.Window, "Invalid Source Path",
 			fmt.Sprintf("Source directory is unavailable:\n%s", err))
 
-		return false
+		return algorithm.Unknown, false
 	}
 
-	if _, err := algorithm.AlgorithmFromExtension(outputFile.String()); err != nil {
+	algo, err := algorithm.AlgorithmFromExtension(outputFile.String())
+	if err != nil {
 		widgets.ShowError(t.Window, "Unsupported Extension",
 			"Checksum file has an unsupported extension.")
 
-		return false
+		return algorithm.Unknown, false
 	}
 
-	return true
+	return algo, true
 }
 
 func (t *GenerateTab) setupExcludeCSS() {
