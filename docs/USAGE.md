@@ -185,7 +185,7 @@ Each file receives one status:
 | `FAILED` | The file could not be read, hashed, or renamed, or the target name already exists |
 | `SKIPPED` | The file is hidden (`--skip-hidden`), outside the selected scope, has no checksum where the action needs one, or there is nothing to do |
 
-`SKIPPED` is informational and never counts as a failure. Its reason is shown in the `Note` column, which the GUI renders as a sentence ("No embedded checksum."); the CLI logs the same text verbatim as `note=`. The `error=` field in a CLI log is reserved for `FAILED` rows.
+`SKIPPED` is informational and never counts as a failure. Its reason is shown in the `Note` column, which the GUI renders as a sentence ("No embedded checksum."); the CLI logs the same text verbatim as `note=`. The `error=` field in a per-file row is reserved for `FAILED` rows.
 
 **Renaming.** `add_missing` applies the configured format to a name without a checksum (`clip.mkv` → `clip [1a2b3c4d].mkv` with the default format). `add_or_fix` keeps the parsed stem and extension and rewrites the checksum in place (`clip [deadbeef].mkv` → `clip [1a2b3c4d].mkv`). `remove` strips the formatted checksum and keeps the plain `stem + extension` (`clip [1a2b3c4d].mkv` → `clip.mkv`). A successful rename updates the listed path; the `Note` column records the change (`added [crc]`, `fixed [old] → [new]`, or `removed [old]`). The GUI capitalizes the note and adds a period; the CLI logs it verbatim as `note=`. `add_missing` on an existing mismatch reports `MISMATCH` with the note `mismatch not fixed (Add missing)`.
 

@@ -305,7 +305,7 @@ func (t *GenerateTab) onStart() {
 
 	log.Info().
 		Str("input_dir", cfg.InputDir.String()).
-		Str("output_file", cfg.OutputFile.String()).
+		Str("checksum_file", cfg.OutputFile.String()).
 		Str("algorithm", cfg.Algorithm.String()).
 		Str("dir_prefix", cfg.DirPrefix.String()).
 		Bool("follow_symbolic_links", cfg.FollowSymbolicLinks).
@@ -402,12 +402,12 @@ func (t *GenerateTab) onStart() {
 						log.Info().
 							Int("processed", stats.Processed).
 							Int("skipped", stats.Skipped).
-							Int("with_errors", stats.WithErrors).
+							Int("failed", stats.WithErrors).
 							Int("pending", stats.Pending()).
 							Int("total_files", stats.TotalFiles).
 							Msg("Generation stats")
 						log.Info().
-							Str("output_file", outputFile.String()).
+							Str("checksum_file", outputFile.String()).
 							Msg("Generation completed")
 					}
 

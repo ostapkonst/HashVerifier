@@ -378,7 +378,7 @@ func (t *HashTab) exportSelectedHash() {
 	}
 
 	log.Info().
-		Str("file", savePath.String()).
+		Str("checksum_file", savePath.String()).
 		Str("algorithm", algoType.String()).
 		Str("hash", hashStr).
 		Msg("Hash exported to checksum file")
@@ -568,7 +568,7 @@ func (t *HashTab) enableEmbeddedChecksumAlgorithm(path fs.CleanPath) {
 	if err != nil {
 		log.Warn().
 			Err(err).
-			Str("file", path.String()).
+			Str("path", path.String()).
 			Str("name_format", raw).
 			Msg("Invalid name format; embedded checksum lookup skipped")
 
@@ -650,7 +650,7 @@ func (t *HashTab) onStart() {
 	t.activateStopState()
 
 	log.Info().
-		Str("file", cfg.FilePath.String()).
+		Str("path", cfg.FilePath.String()).
 		Strs("algorithms", algoNames(selectedAlgos)).
 		Msg("Starting hashing")
 
@@ -700,8 +700,8 @@ func (t *HashTab) onStart() {
 						}
 					} else {
 						log.Info().
-							Str("file", filePath.String()).
-							Int("algorithms", len(selectedAlgos)).
+							Str("path", filePath.String()).
+							Int("algorithm_count", len(selectedAlgos)).
 							Msg("Hashing completed")
 					}
 

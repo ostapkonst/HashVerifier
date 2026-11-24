@@ -93,11 +93,11 @@ func execDiscover(ctx context.Context, cmd *cobra.Command, args []string) error 
 		OnFileDiscovered: func(res resultpkg.DiscoverResult) {
 			commonFields := func(event *zerolog.Event, err error) *zerolog.Event {
 				logger := event.
-					Str("file", res.Path.String()).
+					Str("path", res.Path.String()).
 					Str("status", res.Status.String()).
 					Str("size", bytesize.New(float64(res.ReadBytes)).String()).
 					Str("expected_hash", res.EmbeddedHash).
-					Str("actual_hash", res.ActualHash)
+					Str("hash", res.ActualHash)
 
 				if res.Note != "" {
 					logger = logger.Str("note", res.Note)

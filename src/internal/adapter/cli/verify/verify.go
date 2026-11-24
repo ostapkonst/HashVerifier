@@ -50,10 +50,11 @@ func execVerify(ctx context.Context, cmd *cobra.Command, args []string) error {
 			commonFields := func(event *zerolog.Event, err error) *zerolog.Event {
 				logger := event.
 					Str("file", res.Path.String()).
+					// Str("path", res.FullPath.String()).
 					Str("status", res.Status.String()).
 					Str("size", bytesize.New(float64(res.ReadBytes)).String()).
 					Str("expected_hash", res.ExpectedHash).
-					Str("actual_hash", res.ActualHash)
+					Str("hash", res.ActualHash)
 
 				if err != nil {
 					logger = logger.Err(err)

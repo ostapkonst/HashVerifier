@@ -74,7 +74,7 @@ func execHash(ctx context.Context, cmd *cobra.Command, args []string) error {
 	}
 
 	log.Info().
-		Str("file", filePath.String()).
+		Str("path", filePath.String()).
 		Strs("algorithms", algoStrings).
 		Msg("Starting hashing")
 
@@ -98,8 +98,8 @@ func execHash(ctx context.Context, cmd *cobra.Command, args []string) error {
 	}
 
 	log.Info().
-		Str("file", filePath.String()).
-		Int("algorithms", len(result.Hashes)).
+		Str("path", filePath.String()).
+		Int("algorithm_count", len(result.Hashes)).
 		Msg("Hashing completed")
 
 	for _, outputPath := range preparedExports {
@@ -216,7 +216,7 @@ func writeChecksumLine(result servicehash.HashResult, sourcePath, outputPath fs.
 	}
 
 	log.Info().
-		Str("file", outputPath.String()).
+		Str("checksum_file", outputPath.String()).
 		Str("algorithm", algo.String()).
 		Str("hash", hashStr).
 		Msg("Hash exported to checksum file")

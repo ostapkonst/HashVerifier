@@ -107,6 +107,7 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 			commonFields := func(event *zerolog.Event, err error) *zerolog.Event {
 				logger := event.
 					Str("file", res.RelPath.String()).
+					// Str("path", res.FullPath.String()).
 					Str("status", res.Status.String()).
 					Str("hash", res.Hash).
 					Str("size", bytesize.New(float64(res.ReadBytes)).String())
@@ -137,7 +138,7 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 
 	log.Info().
 		Str("input_dir", inputDir.String()).
-		Str("output_file", outputFile.String()).
+		Str("checksum_file", outputFile.String()).
 		Str("algorithm", algorithm.String()).
 		Str("dir_prefix", cfg.DirPrefix.String()).
 		Bool("follow_symbolic_links", cfg.FollowSymbolicLinks).
@@ -164,12 +165,12 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 		Int("processed", stats.Processed).
 		Int("skipped", stats.Skipped).
 		Int("pending", stats.Pending()).
-		Int("with_errors", stats.WithErrors).
+		Int("failed", stats.WithErrors).
 		Int("total_files", stats.TotalFiles).
 		Msg("Generation stats")
 
 	log.Info().
-		Str("output_file", outputFile.String()).
+		Str("checksum_file", outputFile.String()).
 		Msg("Generation completed")
 
 	if stats.WithErrors > 0 {
