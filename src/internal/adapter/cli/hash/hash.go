@@ -92,6 +92,13 @@ func execHash(ctx context.Context, cmd *cobra.Command, args []string) error {
 		seen := make(fs.PathIndex)
 
 		for _, rawPath := range exports {
+			select {
+			case <-ctx.Done():
+				log.Warn().Msg("Hash export canceled")
+				return &base.ExitError{Code: 130, Err: context.Canceled, Silent: true}
+			default:
+			}
+
 			path, err := fs.NewCleanPath(rawPath)
 			if err != nil {
 				return &base.ExitError{Code: 1, Err: err}
