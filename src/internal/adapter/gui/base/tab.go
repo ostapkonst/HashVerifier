@@ -1,4 +1,10 @@
 // Package base provides shared infrastructure for every GUI tab: TabBase, ProgressTracker, and ErrTabBusy.
+//
+// A tab's preflight follows the CLI validation order in the cli/base package doc, with two
+// structural differences: the settings load once at startup instead of per run, and the Discover
+// tab gets its paths and scan policy from the sources dialog before it can validate them. The
+// preflight runs on the GTK thread and finishes before BeginRun, so a run is announced and started
+// only after every input and, where the tab writes one, the output destination are usable.
 package base
 
 import (

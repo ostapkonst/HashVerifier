@@ -253,15 +253,6 @@ func (t *GenerateTab) onStart() {
 		return
 	}
 
-	algo, ok := t.preflight(inputDir, outputFile)
-	if !ok {
-		return
-	}
-
-	if !t.confirmOverwriteIfNeeded(outputFile) {
-		return
-	}
-
 	// Widget reads must complete before the goroutine launches: GTK access off the main thread is UB,
 	// and excludeRules is reassigned by GTK signal handlers without synchronization, so the snapshot
 	// below also dodges the slice-header race inside crash.Go.
@@ -270,6 +261,15 @@ func (t *GenerateTab) onStart() {
 	sortPaths := t.chkBtnSortPaths.GetActive()
 	skipHidden := t.chkBtnSkipHidden.GetActive()
 	excludeRules := append([]exclude.Rule(nil), t.excludeRules...)
+
+	algo, ok := t.preflight(inputDir, outputFile)
+	if !ok {
+		return
+	}
+
+	if !t.confirmOverwriteIfNeeded(outputFile) {
+		return
+	}
 
 	var dirPrefix checksum.Path
 

@@ -328,6 +328,18 @@ func (t *HashTab) exportSelectedHash() {
 		return
 	}
 
+	_, sourceName := widgets.SplitPath(sourcePath)
+	relPath := checksum.FromTrusted(sourceName)
+
+	// The hash of any file is computable; only writing it into a checksum line a parser
+	// cannot recover (SFV ';' comment / eaten trailing space) is refused, here at export time.
+	if perr := hashfn.ValidatePathForFormat(relPath, algoType); perr != nil {
+		widgets.ShowError(t.Window, "Export Hash",
+			fmt.Sprintf("Cannot export %s as checksum line:\n%s", relPath.String(), perr))
+
+		return
+	}
+
 	// The output must not be the file being hashed (or a hard-link/symlink alias): writing the
 	// checksum line over the source would destroy its content.
 	if same, err := fs.SameFile(sourcePath, savePath); err != nil {
@@ -352,18 +364,6 @@ func (t *HashTab) exportSelectedHash() {
 
 			return
 		}
-	}
-
-	_, sourceName := widgets.SplitPath(sourcePath)
-	relPath := checksum.FromTrusted(sourceName)
-
-	// The hash of any file is computable; only writing it into a checksum line a parser
-	// cannot recover (SFV ';' comment / eaten trailing space) is refused, here at export time.
-	if perr := hashfn.ValidatePathForFormat(relPath, algoType); perr != nil {
-		widgets.ShowError(t.Window, "Export Hash",
-			fmt.Sprintf("Cannot export %s as checksum line:\n%s", relPath.String(), perr))
-
-		return
 	}
 
 	line := walk.FormatLine(relPath, hashStr, algoType)
