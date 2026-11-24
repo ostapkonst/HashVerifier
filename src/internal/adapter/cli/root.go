@@ -1,5 +1,6 @@
 // Package cli is the entry point: GUI for 0–1 command-line args (any string is a literal
-// path), CLI for 2+ args (first non-flag arg is the command name).
+// path), CLI for 2+ args (first non-flag arg is the command name). Subcommands share the
+// validation order documented in the cli/base package.
 package cli
 
 import (

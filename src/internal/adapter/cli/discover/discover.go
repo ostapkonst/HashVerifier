@@ -33,6 +33,12 @@ func execDiscover(ctx context.Context, cmd *cobra.Command, args []string) error 
 		sources = append(sources, source)
 	}
 
+	// Validate the sources first, per the command validation order in the cli/base package doc:
+	// an unavailable source is reported before any option value.
+	if err := servicediscover.ValidateSources(sources); err != nil {
+		return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to discover files: invalid sources: %w", err)}
+	}
+
 	cfgSettings, err := base.LoadAndLog(cmd)
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
@@ -53,22 +59,22 @@ func execDiscover(ctx context.Context, cmd *cobra.Command, args []string) error 
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
-	filesToScan, err := scan.ParseFilesToScan(rawFilesToScan)
-	if err != nil {
-		return &base.ExitError{Code: 1, Err: err}
-	}
-
 	rawAction, err := base.FlagStringOrDefault(cmd, "action", string(cfgSettings.Discover.SourcesDialog.Action))
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
-	action, err := scan.ParseAction(rawAction)
+	nameFormat, err := base.FlagStringOrDefault(cmd, "name-format", cfgSettings.Discover.SourcesDialog.NameFormat)
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
-	nameFormat, err := base.FlagStringOrDefault(cmd, "name-format", cfgSettings.Discover.SourcesDialog.NameFormat)
+	filesToScan, err := scan.ParseFilesToScan(rawFilesToScan)
+	if err != nil {
+		return &base.ExitError{Code: 1, Err: err}
+	}
+
+	action, err := scan.ParseAction(rawAction)
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
 	}

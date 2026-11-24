@@ -23,11 +23,6 @@ import (
 )
 
 func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error {
-	excludePaths, err := base.FlagStringArray(cmd, "exclude")
-	if err != nil {
-		return &base.ExitError{Code: 1, Err: err}
-	}
-
 	inputDir, err := fs.NewCleanPath(args[0])
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
@@ -38,12 +33,19 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
-	force, err := base.FlagBool(cmd, "force")
+	// Validate the source first, per the command validation order in the cli/base package doc:
+	// with several wrong inputs, the unavailable source is the one to fix first.
+	if err := servicegenerate.ValidateInputDir(inputDir); err != nil {
+		return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to generate checksums: invalid input dir: %w", err)}
+	}
+
+	excludePaths, err := base.FlagStringArray(cmd, "exclude")
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
-	if err := fs.ShouldOverwrite(outputFile, force); err != nil {
+	force, err := base.FlagBool(cmd, "force")
+	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
@@ -52,23 +54,9 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
-	algorithm, err := base.ResolveGenerateAlgorithm(cmd, outputFile.String(), cfgSettings)
-	if err != nil {
-		return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to resolve algorithm: %w", err)}
-	}
-
 	flatPaths, err := base.FlagBoolOrDefault(cmd, "flat-paths", cfgSettings.Generate.FlatPaths)
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
-	}
-
-	var dirPrefix checksum.Path
-
-	if !flatPaths {
-		dirPrefix, err = walk.GetPrefixForFilesInChecksum(inputDir, outputFile)
-		if err != nil {
-			return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to get prefix: %w", err)}
-		}
 	}
 
 	followSymbolicLinks, err := base.FlagBoolOrDefault(cmd, "follow-symbolic-links", cfgSettings.Generate.FollowSymbolicLinks)
@@ -84,6 +72,24 @@ func execGenerate(ctx context.Context, cmd *cobra.Command, args []string) error 
 	skipHidden, err := base.FlagBoolOrDefault(cmd, "skip-hidden", cfgSettings.Generate.SkipHidden)
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
+	}
+
+	algorithm, err := base.ResolveGenerateAlgorithm(cmd, outputFile.String(), cfgSettings)
+	if err != nil {
+		return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to resolve algorithm: %w", err)}
+	}
+
+	if err := fs.ShouldOverwrite(outputFile, force); err != nil {
+		return &base.ExitError{Code: 1, Err: err}
+	}
+
+	var dirPrefix checksum.Path
+
+	if !flatPaths {
+		dirPrefix, err = walk.GetPrefixForFilesInChecksum(inputDir, outputFile)
+		if err != nil {
+			return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to get prefix: %w", err)}
+		}
 	}
 
 	excludeRules := parseExcludeRules(excludePaths)

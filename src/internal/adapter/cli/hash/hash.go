@@ -29,6 +29,12 @@ func execHash(ctx context.Context, cmd *cobra.Command, args []string) error {
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
+	// Validate the source first, per the command validation order in the cli/base package doc:
+	// an unavailable file is reported before any flag, setting, or export destination.
+	if err := servicehash.ValidateFilePath(filePath); err != nil {
+		return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to calculate hash: invalid file path: %w", err)}
+	}
+
 	cfgSettings, err := base.LoadAndLog(cmd)
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
@@ -39,17 +45,25 @@ func execHash(ctx context.Context, cmd *cobra.Command, args []string) error {
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
-	algos, algoStrings, err := base.ParseAlgorithms(rawAlgorithms)
-	if err != nil {
-		return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to parse --algorithms: %w", err)}
-	}
-
 	exports, err := base.FlagStringArray(cmd, "export")
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
 	force, err := base.FlagBool(cmd, "force")
+	if err != nil {
+		return &base.ExitError{Code: 1, Err: err}
+	}
+
+	algos, algoStrings, err := base.ParseAlgorithms(rawAlgorithms)
+	if err != nil {
+		return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to parse --algorithms: %w", err)}
+	}
+
+	// Validate every export destination before hashing starts, so a bad extension, an algorithm
+	// missing from --algorithms, an unrepresentable name, an aliased source, or an existing file
+	// is reported without reading the whole file first.
+	preparedExports, err := prepareExports(filePath, exports, algos, force)
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
 	}
@@ -88,33 +102,94 @@ func execHash(ctx context.Context, cmd *cobra.Command, args []string) error {
 		Int("algorithms", len(result.Hashes)).
 		Msg("Hashing completed")
 
-	if len(exports) > 0 {
-		seen := make(fs.PathIndex)
+	for _, outputPath := range preparedExports {
+		select {
+		case <-ctx.Done():
+			log.Warn().Msg("Hash export canceled")
+			return &base.ExitError{Code: 130, Err: context.Canceled, Silent: true}
+		default:
+		}
 
-		for _, rawPath := range exports {
-			select {
-			case <-ctx.Done():
-				log.Warn().Msg("Hash export canceled")
-				return &base.ExitError{Code: 130, Err: context.Canceled, Silent: true}
-			default:
-			}
-
-			path, err := fs.NewCleanPath(rawPath)
-			if err != nil {
-				return &base.ExitError{Code: 1, Err: err}
-			}
-
-			if _, isNew := seen.Index(path); !isNew {
-				continue
-			}
-
-			if err := writeChecksumLine(result, filePath, path, force); err != nil {
-				return &base.ExitError{Code: 1, Err: err}
-			}
+		if err := writeChecksumLine(result, filePath, outputPath, force); err != nil {
+			return &base.ExitError{Code: 1, Err: err}
 		}
 	}
 
 	return nil
+}
+
+// prepareExports validates and deduplicates the --export destinations before the hash begins;
+// the returned paths are the ones whose lines are written after the hash completes.
+func prepareExports(source fs.CleanPath, exports []string, algos []algorithm.Algorithm, force bool) ([]fs.CleanPath, error) {
+	// An empty algorithm set is reported by HashFile as ErrNoAlgorithms; validating the exports
+	// first would blame --algorithms for what is an empty hash.algorithms setting.
+	if len(exports) == 0 || len(algos) == 0 {
+		return nil, nil
+	}
+
+	calculated := make(map[algorithm.Algorithm]struct{}, len(algos))
+
+	for _, algo := range algos {
+		calculated[algo] = struct{}{}
+	}
+
+	prepared := make([]fs.CleanPath, 0, len(exports))
+	seen := make(fs.PathIndex)
+
+	for _, rawPath := range exports {
+		path, err := fs.NewCleanPath(rawPath)
+		if err != nil {
+			return nil, err
+		}
+
+		if _, isNew := seen.Index(path); !isNew {
+			continue
+		}
+
+		algo, err := algorithm.AlgorithmFromExtension(path.String())
+		if err != nil {
+			return nil, fmt.Errorf("cannot determine algorithm from extension of %s: %w", path.String(), err)
+		}
+
+		if _, ok := calculated[algo]; !ok {
+			return nil, fmt.Errorf("algorithm %s not calculated; add it to --algorithms", algo.String())
+		}
+
+		if _, err := validateExportLine(source, path, algo, force); err != nil {
+			return nil, err
+		}
+
+		prepared = append(prepared, path)
+	}
+
+	return prepared, nil
+}
+
+// validateExportLine applies the checks that depend only on the paths and the algorithm, so the
+// pre-hash pass and the write share one definition of a safe destination; it returns the path
+// to record in the checksum line.
+func validateExportLine(source, output fs.CleanPath, algo algorithm.Algorithm, force bool) (checksum.Path, error) {
+	relPath := checksum.FromTrusted(filepath.Base(source.String()))
+
+	// The hash of any file is computable; only writing it into a checksum line that a parser
+	// cannot recover (SFV ';' comment / eaten trailing space) is refused, here at export time.
+	if perr := hashfn.ValidatePathForFormat(relPath, algo); perr != nil {
+		return checksum.Path{}, fmt.Errorf("cannot export %s as checksum line: %w", relPath.String(), perr)
+	}
+
+	// The output must not be the file being hashed (or a hard-link/symlink alias): writing the
+	// checksum line over the source would destroy its content, and --force would silently allow it.
+	if same, err := fs.SameFile(source, output); err != nil {
+		return checksum.Path{}, fmt.Errorf("cannot compare source and output: %w", err)
+	} else if same {
+		return checksum.Path{}, fmt.Errorf("refusing to overwrite source file: %s", output.String())
+	}
+
+	if err := fs.ShouldOverwrite(output, force); err != nil {
+		return checksum.Path{}, err
+	}
+
+	return relPath, nil
 }
 
 func writeChecksumLine(result servicehash.HashResult, sourcePath, outputPath fs.CleanPath, force bool) error {
@@ -128,23 +203,10 @@ func writeChecksumLine(result servicehash.HashResult, sourcePath, outputPath fs.
 		return fmt.Errorf("algorithm %s not calculated; add it to --algorithms", algo.String())
 	}
 
-	relPath := checksum.FromTrusted(filepath.Base(sourcePath.String()))
-
-	// The hash of any file is computable; only writing it into a checksum line that a parser
-	// cannot recover (SFV ';' comment / eaten trailing space) is refused, here at export time.
-	if perr := hashfn.ValidatePathForFormat(relPath, algo); perr != nil {
-		return fmt.Errorf("cannot export %s as checksum line: %w", relPath.String(), perr)
-	}
-
-	// The output must not be the file being hashed (or a hard-link/symlink alias): writing the
-	// checksum line over the source would destroy its content, and --force would silently allow it.
-	if same, err := fs.SameFile(sourcePath, outputPath); err != nil {
-		return fmt.Errorf("cannot compare source and output: %w", err)
-	} else if same {
-		return fmt.Errorf("refusing to overwrite source file: %s", outputPath.String())
-	}
-
-	if err := fs.ShouldOverwrite(outputPath, force); err != nil {
+	// Re-check the destination: the pre-hash pass may have run long before this write, so a file
+	// created or replaced in between must still be refused.
+	relPath, err := validateExportLine(sourcePath, outputPath, algo, force)
+	if err != nil {
 		return err
 	}
 

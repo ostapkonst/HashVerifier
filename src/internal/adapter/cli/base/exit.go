@@ -1,5 +1,25 @@
 // Package base holds shared CLI helpers used by every subcommand: error reporting,
 // flag/config loading, runtime coordination.
+//
+// The data subcommands (generate, verify, hash, discover) validate in the same order before
+// they start a run:
+//
+//  1. clean the positional paths (fs.NewCleanPath);
+//  2. validate the input paths with the service validators the GUI also uses;
+//  3. read the flags, loading the settings first where the command has settings-backed
+//     defaults (verify has none);
+//  4. resolve the algorithm (reading --algorithm) or the scan policy;
+//  5. validate the output destinations where the command writes one: generate checks the
+//     target type and overwrite, hash --export also checks the extension, the algorithm
+//     list, line representability, and a source alias; verify and discover have none.
+//     Generate resolves the checksum path prefix after this step;
+//  6. log the "Starting ..." event and call the service, which re-validates the input and
+//     policy for programmatic callers; the overwrite and alias decisions stay in the adapter.
+//
+// Steps 1-5 finish before the first service call: the earliest failing step decides the error,
+// the "Starting ..." event is logged only for a run that passes them, and no output is written
+// before step 6. Settings repair warnings may still be emitted at step 3. Steps 2 and 5 call
+// the same exported validators and fs guards the GUI uses, so a rule change lands in one place.
 package base
 
 import "fmt"

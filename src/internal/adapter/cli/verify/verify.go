@@ -21,21 +21,21 @@ import (
 )
 
 func execVerify(ctx context.Context, cmd *cobra.Command, args []string) error {
-	algorithmFlag, err := base.FlagString(cmd, "algorithm")
-	if err != nil {
-		return &base.ExitError{Code: 1, Err: err}
-	}
-
 	checksumFile, err := fs.NewCleanPath(args[0])
 	if err != nil {
 		return &base.ExitError{Code: 1, Err: err}
 	}
 
-	// Validate before resolving the algorithm so a non-regular checksum path reports the
-	// path problem instead of "failed to resolve algorithm" (a directory has no usable
-	// extension, so ResolveAlgorithm would otherwise fail first).
+	// Validate before reading the flag and resolving the algorithm so a non-regular checksum
+	// path reports the path problem instead of "failed to resolve algorithm" (a directory has
+	// no usable extension, so ResolveAlgorithm would otherwise fail first).
 	if err := serviceverify.ValidateChecksumFile(checksumFile); err != nil {
 		return &base.ExitError{Code: 1, Err: fmt.Errorf("failed to verify checksums: invalid checksum file: %w", err)}
+	}
+
+	algorithmFlag, err := base.FlagString(cmd, "algorithm")
+	if err != nil {
+		return &base.ExitError{Code: 1, Err: err}
 	}
 
 	algo, err := algorithm.ResolveAlgorithm(algorithmFlag, checksumFile.String())
