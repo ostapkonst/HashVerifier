@@ -46,12 +46,18 @@ make help
 
 `make smoke` builds the native binary and runs the CLI smoke suite (`tests/smoke/`) against
 it. The suite covers every CLI command — config, generate, verify, hash, discover, and the
-argument dispatcher — with per-command group files, shared fixtures and assertions in `lib/`,
-and per-group pass/fail/timing statistics. Supported on Linux and macOS: it runs in a temporary
-sandbox with isolated `HOME` and `XDG_CONFIG_HOME` (deleted on exit; `SMOKE_KEEP=1` preserves
-the sandbox for debugging) and requires bash, coreutils, and python3 as the independent CRC-32
-oracle. GUI mode is not covered. Do not run the suite on Windows/MSYS: the application is
-GUI-only there and `%APPDATA%` is not sandboxed.
+argument dispatcher — with per-command group files, shared prerequisites, fixtures and
+assertions in `lib/`, and per-group pass/fail/timing statistics. It runs in a temporary sandbox
+with isolated `HOME` and `XDG_CONFIG_HOME` (deleted on exit; `SMOKE_KEEP=1` preserves the
+sandbox for debugging). GUI mode is not covered.
+
+The suite is Linux-only. `tests/smoke/lib/prereqs.sh` runs before the first group and exits
+with code `2` when the host is not Linux or a required command is missing, listing every
+missing command at once. The requirements are bash, GNU coreutils (`sha256sum`, `sha1sum`,
+`md5sum`, `cut`, `head`, `readlink`, `mktemp`, `mkdir`, `cp`, `mv`, `rm`), `grep`, and python3 with its
+`zlib` module (the independent CRC-32 oracle). macOS and Windows/MSYS are rejected on purpose:
+the oracles rely on GNU coreutils output, and the Windows build is GUI-only with `%APPDATA%`
+outside the sandbox.
 
 The suite is a CI gate: the PR workflow runs it for Go/test/build changes, and the release
 workflow requires it before building any artifact.
@@ -102,7 +108,7 @@ HashVerifier/
 │   └── validate.sh
 ├── docs/                 # Documentation
 ├── flatpak/              # Required to publish an application on Flathub
-├── tests/smoke/          # CLI smoke suite (make smoke): per-command groups, shared fixtures/assertions
+├── tests/smoke/          # CLI smoke suite (make smoke): per-command groups, shared prereqs/fixtures/assertions
 ├── src/                  # Go source code
 │   ├── main.go           # Application entry point (CGO + dispatch)
 │   ├── bundle_*.go       # macOS .app bundle environment setup (build-tag split: darwin / other)
