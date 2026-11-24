@@ -42,9 +42,10 @@ type GenerateStreamingConfig struct {
 	ExcludeMatcher      *exclude.Matcher
 }
 
-// GenerateChecksumsStreamingToFile returns a channel of progress events; close of the channel signals completion.
-// The returned error covers start-up failures only; the run's terminal error, cancellation
-// included, arrives in Err on the last item before the channel closes.
+// GenerateChecksumsStreamingToFile returns a channel of progress events; close of the channel signals
+// completion. It creates and truncates cfg.OutputFile before returning, so the caller must have
+// obtained the overwrite consent. The returned error covers start-up failures only; the run's
+// terminal error, cancellation included, arrives in Err on the last item before the channel closes.
 func GenerateChecksumsStreamingToFile(ctx context.Context, cfg GenerateStreamingConfig) (<-chan GenerateStreamingResult, error) {
 	if err := ValidateInputDir(cfg.InputDir); err != nil {
 		return nil, fmt.Errorf("invalid input dir: %w", err)

@@ -1,4 +1,6 @@
 // Package hash contains the use-case orchestration for hashing a single file with one or more algorithms.
+// The blocking and streaming entry points validate in the same order: the source file, then the
+// algorithm set.
 package hash
 
 import (
@@ -13,7 +15,8 @@ import (
 	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
 
-// HashConfig holds the file path and algorithm set hashed together in one pass.
+// HashConfig holds the file path and algorithm set hashed in one pass; HashFile and HashFileStreaming
+// share it because the operation has no per-file callback.
 type HashConfig struct {
 	FilePath   fs.CleanPath
 	Algorithms []algorithm.Algorithm
@@ -47,7 +50,9 @@ func ValidateFilePath(path fs.CleanPath) error {
 	return nil
 }
 
-// HashFile is the blocking entry point; it computes all cfg.Algorithms on cfg.FilePath in a single read pass.
+// HashFile is the blocking entry point; it computes all cfg.Algorithms on cfg.FilePath in a single
+// read pass. The returned error carries the run's terminal failure, cancellation included; an empty
+// algorithm set returns ErrNoAlgorithms.
 func HashFile(ctx context.Context, cfg HashConfig) (HashResult, error) {
 	if err := ValidateFilePath(cfg.FilePath); err != nil {
 		return HashResult{}, fmt.Errorf("invalid file path: %w", err)

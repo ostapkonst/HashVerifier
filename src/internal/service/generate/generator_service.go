@@ -129,6 +129,7 @@ func ValidateOutputFile(path fs.CleanPath) error {
 }
 
 // GenerateChecksums is the blocking entry point; it runs the pipeline to completion before returning.
+// It creates and truncates cfg.OutputFile, so the caller must have obtained the overwrite consent.
 // The returned error carries the run's terminal failure, cancellation included; per-file failures are
 // counted in Stats and do not surface as an error.
 func GenerateChecksums(ctx context.Context, cfg GenerateConfig) (GenerateResultStats, error) {

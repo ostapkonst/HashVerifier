@@ -1,4 +1,5 @@
 // Package verify contains the use-case orchestration for verifying files against an existing checksum file.
+// The blocking and streaming entry points validate in the same order: the checksum file, then the algorithm.
 package verify
 
 import (

@@ -12,7 +12,8 @@ import (
 
 // HashStreamingResult is one item produced by HashFileStreaming; items may be a progress tick or a
 // terminal result. IsProgressUpdate marks the progress-only ticks; the terminal item carries the
-// digests and is not flagged.
+// digests and is not flagged. Err is non-nil only on that terminal item, which then carries no
+// digests because the hash failed; completion itself is signaled by the channel closing.
 type HashStreamingResult struct {
 	Result           HashResult
 	Progress         float64

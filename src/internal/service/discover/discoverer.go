@@ -1,6 +1,8 @@
 // Package discover contains the use-case orchestration for scanning sources for files whose names
 // embed a checksum according to the configured name format, comparing it with the checksum
 // computed from the file contents, and optionally adding, fixing, or removing that checksum.
+// The blocking and streaming entry points validate in the same order: the sources, then the scan
+// policy and name format.
 package discover
 
 import (

@@ -1,4 +1,6 @@
 // Package generate contains the use-case orchestration for generating checksum files from a directory tree.
+// The blocking and streaming entry points validate in the same order: the input directory, the output
+// file, then the algorithm.
 package generate
 
 import (
