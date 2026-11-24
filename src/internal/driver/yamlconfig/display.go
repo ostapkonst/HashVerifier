@@ -47,7 +47,7 @@ var descriptionsMap = map[string]string{
 	"discover.sources_dialog.skip_hidden":           "Skip hidden files and directories when scanning discovered sources",
 	"discover.sources_dialog.files_to_scan":         "Files included in a discovery scan (all, with_checksum, without_checksum)",
 	"discover.sources_dialog.action":                "Action applied to discovered files (report_only, add_missing, add_or_fix, remove)",
-	"discover.sources_dialog.name_format":           "Checksum-in-name layout (%FILENAME, %HASH, %DOTEXT; %DOTEXT must be last)",
+	"discover.sources_dialog.name_format":           "Checksum-in-name layout (%FILENAME, %HASH, %DOTEXT; %DOTEXT last, no placeholder may touch %HASH)",
 	"window.tab_order":                              "Order of tabs in main window",
 	"window.current_page":                           "Currently active tab",
 	"window.restore_mode":                           "Restore window size and/or position on startup (default, size, position, all)",

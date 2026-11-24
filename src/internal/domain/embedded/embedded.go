@@ -114,9 +114,8 @@ func SplitName(name string) (stem, dotExt string) {
 
 // ValidateNameFormat reports whether format can lay out a checksum-bearing name: it must be
 // non-empty, contain %FILENAME, %HASH, and %DOTEXT exactly once, place %DOTEXT last, use only
-// known placeholders, and avoid path separators and NUL. When %FILENAME precedes %HASH, both
-// sides of %HASH must carry a literal separator so hash-shaped text elsewhere in the name
-// does not outrank the written checksum during parsing.
+// known placeholders, avoid path separators and NUL, and keep %HASH apart from adjacent
+// placeholders with literal text (the start of the format may touch it).
 func ValidateNameFormat(format string) error {
 	if strings.TrimSpace(format) == "" {
 		return errors.New("name format is empty")
@@ -178,18 +177,16 @@ func ValidateNameFormat(format string) error {
 		return fmt.Errorf("%s must follow %s", nameFormatDotExt, nameFormatFilename)
 	}
 
-	if filenamePos < hashPos {
-		// With an empty separator the hash position floats: the greedy %FILENAME capture
-		// lets a hash-shaped extension (e.g. ".deadbeef") win over the checksum written by
-		// Apply, so the emitted name would not round-trip and fix/remove would rewrite the
-		// wrong region. A leading-%HASH layout is exempt: its hash position is anchored.
-		if filenamePos+len(nameFormatFilename) == hashPos {
-			return fmt.Errorf("a literal separator is required between %s and %s", nameFormatFilename, nameFormatHash)
-		}
+	// %HASH must not touch another placeholder in either order: with %FILENAME before it, a
+	// bare boundary lets the greedy stem capture or a hash-shaped extension be parsed back as
+	// the checksum. The hash-first adjacency is rejected for a single uniform rule rather than
+	// for parsing ambiguity. The start of the format and literals may touch %HASH.
+	if filenamePos+len(nameFormatFilename) == hashPos || hashPos+len(nameFormatHash) == filenamePos {
+		return fmt.Errorf("a literal separator is required between %s and %s", nameFormatFilename, nameFormatHash)
+	}
 
-		if hashPos+len(nameFormatHash) == dotExtPos {
-			return fmt.Errorf("a literal separator is required between %s and %s", nameFormatHash, nameFormatDotExt)
-		}
+	if hashPos+len(nameFormatHash) == dotExtPos {
+		return fmt.Errorf("a literal separator is required between %s and %s", nameFormatHash, nameFormatDotExt)
 	}
 
 	return nil

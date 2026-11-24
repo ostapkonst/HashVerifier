@@ -181,7 +181,8 @@ func NewCmd() *cobra.Command {
 			Use --name-format to change the checksum-in-name layout. The built-in
 			default "%FILENAME [%HASH]%DOTEXT" inserts a bracketed CRC-32 before the
 			final extension; %FILENAME is the stem, %HASH the checksum, and %DOTEXT
-			the extension with its leading dot. %DOTEXT must be the last element.
+			the extension with its leading dot. %DOTEXT must be the last element,
+			and %HASH must be separated from adjacent placeholders by literal text.
 			Without the flag, the value comes from discover.sources_dialog.name_format.
 
 			Symbolic links are followed by default; pass --follow-symbolic-links=false to ignore
