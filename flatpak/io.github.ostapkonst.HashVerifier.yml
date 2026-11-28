@@ -1,6 +1,6 @@
 app-id: io.github.ostapkonst.HashVerifier
 runtime: org.gnome.Platform
-runtime-version: '50'
+runtime-version: '51'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.golang
@@ -25,7 +25,7 @@ modules:
     build-commands:
       # Build Go application
       - cp flatpak/modules.txt vendor && mv vendor src
-      - cd src && go build -trimpath -mod=vendor -ldflags="-s -w -X github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}" -o hashverifier .
+      - cd src && go build -trimpath -tags glib_2_66 -mod=vendor -ldflags="-s -w -X github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}" -o hashverifier .
       - install -Dm755 src/hashverifier ${FLATPAK_DEST}/bin/hashverifier
 
       # Install desktop file
@@ -78,10 +78,10 @@ modules:
         type: archive
         url: https://proxy.golang.org/github.com/godbus/dbus/v5/@v/v5.2.2.zip
       - dest: vendor/github.com/gotk3/gotk3
-        sha256: 61a2d027cea272dbbcebb5ac6114fd3230cac6e54b16451c3597db3961b64380
+        sha256: 48cbe44b9033026750a6c3ab6fca88f7598c92fb44d011056e47d62729416906
         strip-components: 3
         type: archive
-        url: https://proxy.golang.org/github.com/gotk3/gotk3/@v/v0.6.1.zip
+        url: https://proxy.golang.org/github.com/gotk3/gotk3/@v/v0.6.5-0.20251124190141-e7a9e823ca35.zip
       - dest: vendor/github.com/inhies/go-bytesize
         sha256: 58bdba8f721840cd401529022a3019d02e68e996da678a2a705919329f5ac232
         strip-components: 3

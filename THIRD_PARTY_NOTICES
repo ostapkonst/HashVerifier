@@ -8,7 +8,7 @@ Table of Contents
 1. github.com/coreos/go-systemd/v22/journal (v22.7.0) - Apache-2.0
 2. github.com/dimchansky/utfbom (v1.1.1) - Apache-2.0
 3. github.com/godbus/dbus/v5 (v5.2.2) - BSD-2-Clause
-4. github.com/gotk3/gotk3 (v0.6.1) - ISC
+4. github.com/gotk3/gotk3 (e7a9e823ca35) - ISC
 5. github.com/inhies/go-bytesize (4913239db9cf) - BSD-3-Clause
 6. github.com/karrick/godirwalk (v1.16.2) - BSD-2-Clause
 7. github.com/kballard/go-shellquote (95032a82bc51) - MIT
@@ -474,10 +474,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 --------------------------------------------------------------------------------
 
 ================================================================================
-4. github.com/gotk3/gotk3 (v0.6.1) - ISC
+4. github.com/gotk3/gotk3 (e7a9e823ca35) - ISC
 ================================================================================
 
-Repository: https://github.com/gotk3/gotk3/blob/v0.6.1/LICENSE
+Repository: https://github.com/gotk3/gotk3/blob/e7a9e823ca35/LICENSE
 
 LICENSE TEXT:
 --------------------------------------------------------------------------------

@@ -36,7 +36,7 @@ ENV CGO_ENABLED=1 \
     GOOS=linux \
     GOARCH=amd64
 
-RUN go build -trimpath -ldflags="-s -w -X 'github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}'" -o hashverifier .
+RUN go build -trimpath -tags glib_2_66 -ldflags="-s -w -X 'github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}'" -o hashverifier .
 
 CMD ["sh", "-c", "mkdir -p /dist && cp hashverifier /dist/"]
 
@@ -73,7 +73,7 @@ ENV CGO_ENABLED=1 \
     GOOS=linux \
     GOARCH=arm64
 
-RUN go build -trimpath -ldflags="-s -w -X 'github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}'" -o hashverifier .
+RUN go build -trimpath -tags glib_2_66 -ldflags="-s -w -X 'github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}'" -o hashverifier .
 
 CMD ["sh", "-c", "mkdir -p /dist && cp hashverifier /dist/"]
 
@@ -118,7 +118,7 @@ ENV CGO_ENABLED=1 \
     CC="gcc -m32" \
     PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig
 
-RUN go build -trimpath -ldflags="-s -w -X 'github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}'" -o hashverifier .
+RUN go build -trimpath -tags glib_2_66 -ldflags="-s -w -X 'github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}'" -o hashverifier .
 
 CMD ["sh", "-c", "mkdir -p /dist && cp hashverifier /dist/"]
 
@@ -177,7 +177,7 @@ ENV CGO_ENABLED=1 \
     PKG_CONFIG_PATH=/usr/x86_64-w64-mingw32/sys-root/mingw/lib/pkgconfig \
     PKG_CONFIG_LIBDIR=/usr/x86_64-w64-mingw32/sys-root/mingw/lib/pkgconfig:/usr/x86_64-w64-mingw32/sys-root/mingw/share/pkgconfig
 
-RUN go build -trimpath -ldflags="-s -w -H=windowsgui -X 'github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}'" -o hashverifier.exe .
+RUN go build -trimpath -tags glib_2_66 -ldflags="-s -w -H=windowsgui -X 'github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}'" -o hashverifier.exe .
 
 # =============================================================================
 # Windows Build (Cross-compile with GUI via MinGW-w32 + GTK3) - i686 (32-bit)
@@ -233,7 +233,7 @@ ENV CGO_ENABLED=1 \
     PKG_CONFIG_PATH=/usr/i686-w64-mingw32/sys-root/mingw/lib/pkgconfig \
     PKG_CONFIG_LIBDIR=/usr/i686-w64-mingw32/sys-root/mingw/lib/pkgconfig:/usr/i686-w64-mingw32/sys-root/mingw/share/pkgconfig
 
-RUN go build -trimpath -ldflags="-s -w -H=windowsgui -X 'github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}'" -o hashverifier.exe .
+RUN go build -trimpath -tags glib_2_66 -ldflags="-s -w -H=windowsgui -X 'github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}'" -o hashverifier.exe .
 
 # =============================================================================
 # Windows Distribution Stage (Bundle .exe + DLLs + Config) - amd64

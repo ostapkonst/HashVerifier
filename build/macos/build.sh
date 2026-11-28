@@ -165,6 +165,7 @@ echo "Building HashVerifier ${VERSION} for macOS/${ARCH}..."
         PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${PREFIX}/share/pkgconfig" \
         go build \
         -trimpath \
+        -tags glib_2_66 \
         -ldflags="-s -w -X 'github.com/ostapkonst/HashVerifier/internal/appmeta.Version=v${VERSION}'" \
         -o "${APP_BINARY}" \
         .

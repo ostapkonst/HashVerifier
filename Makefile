@@ -14,11 +14,11 @@ VERSION_LDFLAGS        = -X 'github.com/ostapkonst/HashVerifier/internal/appmeta
 
 build:
 	cd src && \
-	go build -trimpath -ldflags="-s -w $(VERSION_LDFLAGS)" -o ../hashverifier .
+	go build -trimpath -tags glib_2_66 -ldflags="-s -w $(VERSION_LDFLAGS)" -o ../hashverifier .
 
 run:
 	cd src && \
-	go run -ldflags="$(VERSION_LDFLAGS)" .
+	go run -tags glib_2_66 -ldflags="$(VERSION_LDFLAGS)" .
 
 smoke: build
 	bash tests/smoke/run.sh ./hashverifier
@@ -81,7 +81,7 @@ flatpak: flatpak-validate
 	@echo "Building Flatpak package..."
 	@mkdir -p .pkg-build/flatpak/build-dir
 	@flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-	@flatpak install --user -y flathub org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.golang//25.08
+	@flatpak install --user -y flathub org.gnome.Sdk//51 org.freedesktop.Sdk.Extension.golang//26.08
 	@cd flatpak && flatpak-builder --user --force-clean ../.pkg-build/flatpak/build-dir io.github.ostapkonst.HashVerifier.yml
 	@echo "✓ Flatpak package: .pkg-build/flatpak/build-dir"
 
@@ -186,7 +186,7 @@ clean:
 
 reset-config:
 	@echo "Resetting user settings to defaults..."
-	cd src && go run . config reset --yes
+	cd src && go run -tags glib_2_66 . config reset --yes
 	@echo "✓ User settings reset to defaults"
 
 lint-install:
