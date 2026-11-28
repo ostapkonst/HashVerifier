@@ -300,12 +300,53 @@ func (t *VerifyTab) onStart() {
 						base.SetFinalLabel(t.labelMatchV, stats.Matched, result.HashMatched.Color())
 
 						if t.chkBoxCloseOnSuccess.GetActive() {
-							t.Window.Close()
+							t.scheduleClose()
 						}
 					}
 				})
 			},
 		})
+	})
+}
+
+// scheduleClose closes the window after the configured delay, or immediately when the delay is
+// zero. During the countdown the run gate stays locked and the option is disabled, so no run can
+// start and the close cannot be switched off; the remaining time is shown in the option label.
+// Must run on the GTK thread.
+func (t *VerifyTab) scheduleClose() {
+	delay := t.Settings.Verify.CloseOnSuccessDelay
+	if delay <= 0 {
+		t.Window.Close()
+		return
+	}
+
+	t.LockRun()
+	t.chkBoxCloseOnSuccess.SetSensitive(false)
+
+	// Raise the window (restoring it when minimized) so the successful result is visible
+	// during the countdown.
+	t.Window.Present()
+
+	remainingTenths := delay * 10
+	updateLabel := func() {
+		t.chkBoxCloseOnSuccess.SetLabel(fmt.Sprintf("Close on success (%.1f)", float64(remainingTenths)/10))
+	}
+
+	updateLabel()
+
+	glib.TimeoutAdd(100, func() bool {
+		remainingTenths--
+
+		if remainingTenths > 0 {
+			updateLabel()
+			return true
+		}
+
+		if widgets.IsAlive(t.Window) {
+			t.Window.Close()
+		}
+
+		return false
 	})
 }
 

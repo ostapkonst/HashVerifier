@@ -32,6 +32,7 @@ var descriptionsMap = map[string]string{
 	"generate.exclude_dialog.height":                "Saved height of the exclude dialog",
 	"verify.verify_on_open":                         "Auto-start verification when opening checksum file",
 	"verify.close_on_success":                       "Close the application after a successful verification",
+	"verify.close_on_success_delay":                 "Seconds to wait after a successful verification before closing the application",
 	"verify.column_order":                           "Order of columns in Verify tab",
 	"verify.sort_column":                            "Column to sort by in Verify tab",
 	"verify.sort_order":                             "Sort order in Verify tab (asc/desc)",
@@ -201,6 +202,12 @@ func GetAllSettingsInfo(cfg, defaults *SettingsBase) []SettingsSection {
 					Value:       formatSettingValue(cfg.Verify.CloseOnSuccess),
 					Default:     formatSettingValue(defaults.Verify.CloseOnSuccess),
 					Description: descriptionsMap["verify.close_on_success"],
+				},
+				{
+					Name:        "close_on_success_delay",
+					Value:       formatSettingValue(cfg.Verify.CloseOnSuccessDelay),
+					Default:     formatSettingValue(defaults.Verify.CloseOnSuccessDelay),
+					Description: descriptionsMap["verify.close_on_success_delay"],
 				},
 				{
 					Name:        "column_order",

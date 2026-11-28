@@ -41,6 +41,8 @@ The active tab, window geometry, and each table's column order are saved automat
 
 > **The Verify algorithm selector is locked for known extensions.** On the Verify tab the selector is editable only when the checksum file name carries no recognized algorithm extension — `SHA256SUMS` or `archive.sha256.txt`, for example. A name like `checksums.sha256` locks the selector to that extension, so the algorithm cannot be changed there. The CLI's `--algorithm` overrides the file name in every case.
 
+> **Close on success.** When a verification finishes with no mismatches and no unreadable files, *Close on success* closes the application after a delay set by `verify.close_on_success_delay` — see [Verify Tab Settings](CONFIGURATION.md#verify-tab-settings). With a non-zero delay, the run first brings the window to the foreground, restoring it if it was minimized. During the countdown the option shows the remaining time in tenths of a second (for example `Close on success (0.1)`), is disabled, and no other run can start.
+
 > **Exclude granularity differs from the CLI.** The GUI *Exclude* dialog lists the top-level entries of the source directory and excludes them by name, so it cannot express a nested rule such as `build/out.o`. The CLI `--exclude` accepts those — see [Exclude matching and case sensitivity](#generate-checksums).
 
 > **GUI interactions.** All four tabs share the same mouse actions:

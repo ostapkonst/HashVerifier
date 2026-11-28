@@ -147,12 +147,13 @@ func (s *SettingsBase) Validate() []ValidationWarning {
 		}
 	}
 
-	warnings = append(warnings, resetSize(&s.Window.Width, defaults.Window.Width, "window.width")...)
-	warnings = append(warnings, resetSize(&s.Window.Height, defaults.Window.Height, "window.height")...)
-	warnings = append(warnings, resetSize(&s.Generate.ExcludeDialog.Width, defaults.Generate.ExcludeDialog.Width, "generate.exclude_dialog.width")...)
-	warnings = append(warnings, resetSize(&s.Generate.ExcludeDialog.Height, defaults.Generate.ExcludeDialog.Height, "generate.exclude_dialog.height")...)
-	warnings = append(warnings, resetSize(&s.Discover.SourcesDialog.Width, defaults.Discover.SourcesDialog.Width, "discover.sources_dialog.width")...)
-	warnings = append(warnings, resetSize(&s.Discover.SourcesDialog.Height, defaults.Discover.SourcesDialog.Height, "discover.sources_dialog.height")...)
+	warnings = append(warnings, resetNegativeInt(&s.Window.Width, defaults.Window.Width, "window.width")...)
+	warnings = append(warnings, resetNegativeInt(&s.Window.Height, defaults.Window.Height, "window.height")...)
+	warnings = append(warnings, resetNegativeInt(&s.Generate.ExcludeDialog.Width, defaults.Generate.ExcludeDialog.Width, "generate.exclude_dialog.width")...)
+	warnings = append(warnings, resetNegativeInt(&s.Generate.ExcludeDialog.Height, defaults.Generate.ExcludeDialog.Height, "generate.exclude_dialog.height")...)
+	warnings = append(warnings, resetNegativeInt(&s.Discover.SourcesDialog.Width, defaults.Discover.SourcesDialog.Width, "discover.sources_dialog.width")...)
+	warnings = append(warnings, resetNegativeInt(&s.Discover.SourcesDialog.Height, defaults.Discover.SourcesDialog.Height, "discover.sources_dialog.height")...)
+	warnings = append(warnings, resetNegativeInt(&s.Verify.CloseOnSuccessDelay, defaults.Verify.CloseOnSuccessDelay, "verify.close_on_success_delay")...)
 
 	warnings = append(warnings, resetOrder(&s.Generate.ColumnOrder, defaults.Generate.ColumnOrder, "generate.column_order")...)
 	warnings = append(warnings, resetOrder(&s.Verify.ColumnOrder, defaults.Verify.ColumnOrder, "verify.column_order")...)
@@ -208,8 +209,8 @@ func isKnownAlgorithm(ext string) bool {
 	return algorithm.IsCanonicalAlgorithm(ext)
 }
 
-// resetSize resets a negative persisted size dimension to its default, reporting a warning.
-func resetSize(field *int, defaultValue int, fieldName string) []ValidationWarning {
+// resetNegativeInt resets a negative persisted numeric field to its default, reporting a warning.
+func resetNegativeInt(field *int, defaultValue int, fieldName string) []ValidationWarning {
 	if *field >= 0 {
 		return nil
 	}
