@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 
 	"github.com/gotk3/gotk3/gdk"
@@ -386,9 +385,6 @@ func (d *ExcludeDialog) onButtonPress(_ *gtk.TreeView, event *gdk.Event) bool {
 		}
 	}
 
-	// Prevent the TreePath finalizer from freeing path during any native call above.
-	runtime.KeepAlive(path)
-
 	return true
 }
 
@@ -465,9 +461,6 @@ func (d *ExcludeDialog) ruleValue(iter *gtk.TreeIter) (exclude.Rule, error) {
 	}
 
 	v, err := val.GoValue()
-	// Prevent the GValue finalizer from freeing val while GoValue marshals its native pointer.
-	runtime.KeepAlive(val)
-
 	if err != nil {
 		return exclude.Rule{}, fmt.Errorf("extract Go value from rule column: %w", err)
 	}
@@ -515,9 +508,6 @@ func (d *ExcludeDialog) collectExcludedRules() []exclude.Rule {
 
 func boolFromValue(val *glib.Value) (bool, error) {
 	v, err := val.GoValue()
-	// Prevent the GValue finalizer from freeing val while GoValue marshals its native pointer.
-	runtime.KeepAlive(val)
-
 	if err != nil {
 		return false, fmt.Errorf("extract Go value: %w", err)
 	}

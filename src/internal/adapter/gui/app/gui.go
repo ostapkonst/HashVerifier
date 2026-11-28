@@ -67,6 +67,7 @@ func Run(path string, noConfig bool) error {
 	runtime.LockOSThread()
 
 	gtk.Init(nil)
+	installFinalizerStrategy()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -144,6 +145,36 @@ func Run(path string, noConfig bool) error {
 	gtk.Main()
 
 	return base.MapShutdownError(<-errc)
+}
+
+// installFinalizerStrategy reaps gotk3 finalizers on the GTK thread in bounded batches, so the
+// runtime finalizer goroutine cannot free native objects while GTK is using them. All gotk3
+// object access must stay on this thread for that guarantee to hold.
+func installFinalizerStrategy() {
+	const (
+		finalizerQueueCapacity = 1024
+		finalizerPollMillis    = 50
+		finalizerBatchSize     = 256
+	)
+
+	finalizers := make(chan glib.Finalizer, finalizerQueueCapacity)
+
+	glib.FinalizerStrategy = func(f glib.Finalizer) {
+		finalizers <- f
+	}
+
+	glib.TimeoutAdd(finalizerPollMillis, func() bool {
+		for range finalizerBatchSize {
+			select {
+			case f := <-finalizers:
+				f()
+			default:
+				return true
+			}
+		}
+
+		return true
+	})
 }
 
 func (a *App) fillTabAndSwitchRaw(path string) {
