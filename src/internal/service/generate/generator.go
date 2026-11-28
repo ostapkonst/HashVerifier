@@ -297,38 +297,41 @@ func (g *Generator) run() {
 			status = result.GenFailed
 		}
 
-		select {
-		case g.resultCh <- result.GenerateResult{
+		if !g.emit(result.GenerateResult{
 			FullPath:  file,
 			RelPath:   finalPath,
 			Hash:      strings.ToLower(hashResult.Hash),
 			ReadBytes: hashResult.ReadBytes,
 			Err:       fileErr,
 			Status:    status,
-		}:
-		case <-g.ctx.Done():
+		}) {
 			g.err <- fmt.Errorf("generating %s: %w", g.root.String(), g.ctx.Err())
 			return
 		}
 	}
 }
 
+// emit sends res to the result channel, returning false when the context is canceled first.
+func (g *Generator) emit(res result.GenerateResult) bool {
+	select {
+	case g.resultCh <- res:
+		return true
+	case <-g.ctx.Done():
+		return false
+	}
+}
+
 // emitSkipped sends a GenSkipped result for a file that is not hashed (hidden, excluded, or
 // unrepresentable). Returns false when ctx was canceled while sending, so the caller can stop.
 func (g *Generator) emitSkipped(file fs.CleanPath, finalPath checksum.Path, cause error) bool {
-	select {
-	case g.resultCh <- result.GenerateResult{
+	return g.emit(result.GenerateResult{
 		FullPath:  file,
 		RelPath:   finalPath,
 		Hash:      strings.Repeat("0", algorithm.GetHashLength(g.algo)),
 		ReadBytes: 0,
 		Status:    result.GenSkipped,
 		Note:      cause.Error(),
-	}:
-		return true
-	case <-g.ctx.Done():
-		return false
-	}
+	})
 }
 
 func filterOutputFile(files []fs.CleanPath, outputFile fs.CleanPath) ([]fs.CleanPath, error) {

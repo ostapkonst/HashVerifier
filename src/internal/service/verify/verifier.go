@@ -152,6 +152,16 @@ func (v *Verifier) updateStatsPending(totalFiles int) {
 	v.stats.TotalFiles = totalFiles
 }
 
+// emit sends res to the result channel, returning false when the context is canceled first.
+func (v *Verifier) emit(res result.VerifyResult) bool {
+	select {
+	case v.resultCh <- res:
+		return true
+	case <-v.ctx.Done():
+		return false
+	}
+}
+
 func (v *Verifier) run() {
 	defer func() {
 		v.rwm.Lock()
@@ -228,8 +238,7 @@ func (v *Verifier) run() {
 			}
 		}
 
-		select {
-		case v.resultCh <- result.VerifyResult{
+		if !v.emit(result.VerifyResult{
 			Path:         line.RelPath,
 			FullPath:     path,
 			ExpectedHash: strings.ToLower(line.Hash),
@@ -237,8 +246,7 @@ func (v *Verifier) run() {
 			ReadBytes:    hashResult.ReadBytes,
 			Status:       fileStatus,
 			Err:          fileErr,
-		}:
-		case <-v.ctx.Done():
+		}) {
 			v.err <- fmt.Errorf("verifying %s: %w", v.filename.String(), v.ctx.Err())
 			return
 		}

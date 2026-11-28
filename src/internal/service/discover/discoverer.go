@@ -370,7 +370,7 @@ func (d *Discoverer) addEntry(entry discoveredFile) (result.DiscoverResult, bool
 		return failedResult(entry.Path, embeddedHashOrZero(entry), actual, hashResult.ReadBytes, err), true
 	}
 
-	return renamedResult(newPath, entry.Path, actual, actual, hashResult.ReadBytes, "added ["+actual+"]"), true
+	return renamedResult(newPath, entry.Path, actual, actual, hashResult.ReadBytes, "checksum added"), true
 }
 
 // fixEntry hashes entry and replaces the embedded checksum when it does not match the content.
@@ -402,8 +402,7 @@ func (d *Discoverer) fixEntry(entry discoveredFile) (result.DiscoverResult, bool
 		return failedResult(entry.Path, entry.Checksum, actual, hashResult.ReadBytes, err), true
 	}
 
-	return renamedResult(newPath, entry.Path, actual, actual, hashResult.ReadBytes,
-		"fixed ["+entry.Checksum+"] → ["+actual+"]"), true
+	return renamedResult(newPath, entry.Path, actual, actual, hashResult.ReadBytes, "checksum fixed"), true
 }
 
 // removeEntry strips the embedded checksum without reading the file, after a cheap regular-file check.
@@ -430,7 +429,7 @@ func (d *Discoverer) removeEntry(entry discoveredFile) (result.DiscoverResult, b
 		return failedResult(entry.Path, entry.Checksum, zeroCRC32, 0, err), true
 	}
 
-	return renamedResult(newPath, entry.Path, zeroCRC32, zeroCRC32, 0, "removed ["+entry.Checksum+"]"), true
+	return renamedResult(newPath, entry.Path, zeroCRC32, zeroCRC32, 0, "checksum removed"), true
 }
 
 // hashFile streams entry through CRC-32 and wires its progress into the shared stats.

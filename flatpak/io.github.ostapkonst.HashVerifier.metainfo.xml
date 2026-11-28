@@ -21,23 +21,23 @@
   <screenshots>
     <screenshot type="default">
       <caption>Generate tab</caption>
-      <image>https://raw.githubusercontent.com/ostapkonst/HashVerifier/refs/tags/v2026.11.14/docs/screenshots/generate-tab.png</image>
+      <image>https://raw.githubusercontent.com/ostapkonst/HashVerifier/refs/tags/v2026.11.28/docs/screenshots/generate-tab.png</image>
     </screenshot>
     <screenshot>
       <caption>Verify tab</caption>
-      <image>https://raw.githubusercontent.com/ostapkonst/HashVerifier/refs/tags/v2026.11.14/docs/screenshots/verify-tab.png</image>
+      <image>https://raw.githubusercontent.com/ostapkonst/HashVerifier/refs/tags/v2026.11.28/docs/screenshots/verify-tab.png</image>
     </screenshot>
     <screenshot>
       <caption>Hash tab</caption>
-      <image>https://raw.githubusercontent.com/ostapkonst/HashVerifier/refs/tags/v2026.11.14/docs/screenshots/hash-tab.png</image>
+      <image>https://raw.githubusercontent.com/ostapkonst/HashVerifier/refs/tags/v2026.11.28/docs/screenshots/hash-tab.png</image>
     </screenshot>
     <screenshot>
       <caption>Discover tab</caption>
-      <image>https://raw.githubusercontent.com/ostapkonst/HashVerifier/refs/tags/v2026.11.14/docs/screenshots/discover-tab.png</image>
+      <image>https://raw.githubusercontent.com/ostapkonst/HashVerifier/refs/tags/v2026.11.28/docs/screenshots/discover-tab.png</image>
     </screenshot>
     <screenshot>
       <caption>Checksum result</caption>
-      <image>https://raw.githubusercontent.com/ostapkonst/HashVerifier/refs/tags/v2026.11.14/docs/screenshots/checksum-result.png</image>
+      <image>https://raw.githubusercontent.com/ostapkonst/HashVerifier/refs/tags/v2026.11.28/docs/screenshots/checksum-result.png</image>
     </screenshot>
   </screenshots>
   <branding>
@@ -86,6 +86,17 @@
     <mediatype>application/x-xxh128</mediatype>
   </provides>
   <releases>
+    <release version="2026.11.28" date="2026-11-28">
+      <url type="details">https://github.com/ostapkonst/HashVerifier/releases/tag/v2026.11.28</url>
+      <description>
+        <ul>
+          <li>Added a bit-length column to the Hash tab</li>
+          <li>Added configurable file name format in Discover</li>
+          <li>Added a delay before exit when "Close on success" is enabled</li>
+          <li>Improved stability and fixed various bugs</li>
+        </ul>
+      </description>
+    </release>
     <release version="2026.11.14" date="2026-11-14">
       <url type="details">https://github.com/ostapkonst/HashVerifier/releases/tag/v2026.11.14</url>
       <description>
