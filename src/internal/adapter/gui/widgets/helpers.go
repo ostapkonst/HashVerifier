@@ -84,10 +84,9 @@ func ScrollListToTop(treeView *gtk.TreeView) {
 		return
 	}
 
-	// Prevent the TreePath finalizer from freeing path during ScrollToCell's C call.
-	defer runtime.KeepAlive(path)
-
 	treeView.ScrollToCell(path, nil, true, 0.0, 0.0)
+	// Prevent the TreePath finalizer from freeing path during ScrollToCell's C call.
+	runtime.KeepAlive(path)
 }
 
 // SplitPath returns the directory and base filename; both are empty when fullPath is zero.
@@ -110,6 +109,9 @@ func ListStoreString(listStore *gtk.ListStore, iter *gtk.TreeIter, col int) (str
 	}
 
 	goVal, err := val.GoValue()
+	// Prevent the GValue finalizer from freeing val while GoValue marshals its native pointer.
+	runtime.KeepAlive(val)
+
 	if err != nil {
 		return "", false
 	}
@@ -130,6 +132,9 @@ func ListStoreBool(listStore *gtk.ListStore, iter *gtk.TreeIter, col int) (bool,
 	}
 
 	goVal, err := val.GoValue()
+	// Prevent the GValue finalizer from freeing val while GoValue marshals its native pointer.
+	runtime.KeepAlive(val)
+
 	if err != nil {
 		return false, false
 	}

@@ -455,10 +455,10 @@ func (t *HashTab) updateHeaderCheckboxState() {
 }
 
 func (t *HashTab) toggleAlgorithmAtPath(path *gtk.TreePath) {
-	// Prevent the TreePath finalizer from freeing path during GetIter's C call.
-	defer runtime.KeepAlive(path)
-
 	iter, err := t.listStore.GetIter(path)
+	// Prevent the TreePath finalizer from freeing path during GetIter's C call.
+	runtime.KeepAlive(path)
+
 	if err != nil {
 		widgets.MustWidget("ListStore", "HashTab.toggleAlgorithmAtPath:GetIter", err)
 	}

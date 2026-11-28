@@ -41,15 +41,14 @@ func (p *ContextMenuProvider) ConnectRightClick(onShowMenu func()) {
 			return false
 		}
 
-		// Prevent the TreePath finalizer from freeing path during SelectPath's C call.
-		defer runtime.KeepAlive(path)
-
 		selection, err := p.treeView.GetSelection()
 		if err != nil {
 			MustWidget("TreeView", "ContextMenuProvider.ConnectRightClick:GetSelection", err)
 		}
 
 		selection.SelectPath(path)
+		// Prevent the TreePath finalizer from freeing path during SelectPath's C call.
+		runtime.KeepAlive(path)
 
 		if onShowMenu != nil {
 			onShowMenu()
@@ -268,6 +267,9 @@ func getSelectedRowData(treeView *gtk.TreeView, listStore *gtk.ListStore) (map[i
 		}
 
 		goVal, err := value.GoValue()
+		// Prevent the GValue finalizer from freeing value while GoValue marshals its native pointer.
+		runtime.KeepAlive(value)
+
 		if err != nil {
 			continue
 		}
