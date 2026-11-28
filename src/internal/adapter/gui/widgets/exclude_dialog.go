@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 
 	"github.com/gotk3/gotk3/gdk"
@@ -353,6 +354,9 @@ func (d *ExcludeDialog) onButtonPress(_ *gtk.TreeView, event *gdk.Event) bool {
 	if !ok {
 		return false
 	}
+
+	// Prevent the TreePath finalizer from freeing path during any selection call or nested GetIter.
+	defer runtime.KeepAlive(path)
 
 	state := eventButton.State()
 	shift := state&uint(gdk.SHIFT_MASK) != 0

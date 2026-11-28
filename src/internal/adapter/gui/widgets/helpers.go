@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/gotk3/gotk3/gdk"
@@ -82,6 +83,9 @@ func ScrollListToTop(treeView *gtk.TreeView) {
 	if err != nil {
 		return
 	}
+
+	// Prevent the TreePath finalizer from freeing path during ScrollToCell's C call.
+	defer runtime.KeepAlive(path)
 
 	treeView.ScrollToCell(path, nil, true, 0.0, 0.0)
 }

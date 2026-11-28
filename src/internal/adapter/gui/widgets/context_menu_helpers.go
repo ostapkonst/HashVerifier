@@ -3,6 +3,7 @@ package widgets
 import (
 	"fmt"
 	"path/filepath"
+	"runtime"
 
 	"github.com/gotk3/gotk3/gdk"
 	"github.com/gotk3/gotk3/gtk"
@@ -39,6 +40,9 @@ func (p *ContextMenuProvider) ConnectRightClick(onShowMenu func()) {
 		if !ok {
 			return false
 		}
+
+		// Prevent the TreePath finalizer from freeing path during SelectPath's C call.
+		defer runtime.KeepAlive(path)
 
 		selection, err := p.treeView.GetSelection()
 		if err != nil {

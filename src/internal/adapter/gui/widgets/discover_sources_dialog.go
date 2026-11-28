@@ -569,6 +569,7 @@ func (d *DiscoverSourcesDialog) onPathsDropped(paths []fs.CleanPath) {
 // order so earlier removals never invalidate a later row's path.
 func (d *DiscoverSourcesDialog) onRemove() {
 	rows := d.selection.GetSelectedRows(d.store)
+	// Prevent the rows finalizer from freeing the list and its borrowed TreePaths during traversal and GetIndices.
 	defer runtime.KeepAlive(rows)
 
 	var indices []int

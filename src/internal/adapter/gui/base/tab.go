@@ -131,6 +131,7 @@ func (tb *TabBase) SetupColumnHandlers(treeView *gtk.TreeView, onColumnChanged f
 	treeView.Connect("columns-changed", onColumnChanged)
 
 	columns := treeView.GetColumns()
+	// Prevent the list head's finalizer from freeing the GList while the loop uses non-owning Next wrappers.
 	defer runtime.KeepAlive(columns)
 
 	for l := columns; l != nil; l = l.Next() {

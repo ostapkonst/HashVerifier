@@ -6,6 +6,8 @@ import (
 	"github.com/gotk3/gotk3/gtk"
 )
 
+// A GetColumns head wrapper's finalizer frees the whole GList, so every traversal below keeps the head alive.
+
 // ColumnConfig binds a TreeView's display columns to stable internal names so order and
 // sort state can be persisted across runs. The title-to-name map is keyed by the header
 // title shown to the user, so the map and the glade titles must stay in sync — a translated
