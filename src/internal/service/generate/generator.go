@@ -192,9 +192,8 @@ func (g *Generator) run() {
 
 	defer close(g.done)
 	defer func() {
-		// Zero the speed before consumers can read the terminal snapshot: speed is a live-run metric.
+		// Keep the completed run's average speed in the summary; Start resets it for the next run.
 		g.updateCurrentFileOrStatus(result.StatusReady)
-		g.speedTracker.Reset()
 	}()
 	defer close(g.err)
 	defer close(g.resultCh)
