@@ -11,6 +11,7 @@
 # Build output
 dist/
 .pkg-build/
+flatpak/.flatpak-builder/
 hashverifier
 hashverifier.exe
 

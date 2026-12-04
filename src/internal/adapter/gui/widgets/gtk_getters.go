@@ -8,7 +8,7 @@ import (
 	"github.com/gotk3/gotk3/gtk"
 )
 
-//go:embed glade/*
+//go:embed glade/main.glade glade/favicon.ico
 var assets embed.FS
 
 const (
