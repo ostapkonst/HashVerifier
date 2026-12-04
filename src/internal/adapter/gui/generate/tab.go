@@ -36,6 +36,7 @@ type GenerateTab struct {
 	treeGenerate         *gtk.TreeView
 	listStore            *gtk.ListStore
 	entryChecksum        *gtk.Entry
+	autoChecksum         fs.CleanPath
 	btnSaveChk           *gtk.Button
 	cmbTxtAlgorithm      *gtk.ComboBoxText
 	chkBtnFollowSymlinks *gtk.CheckButton
@@ -87,13 +88,7 @@ func (t *GenerateTab) Fill(path fs.CleanPath) error {
 	}
 
 	t.entryDir.SetText(path.String())
-	extension := t.cmbTxtAlgorithm.GetActiveID()
-
-	if t.chkBtnFlatPaths.GetActive() {
-		t.entryChecksum.SetText(widgets.GenChecksumFilenameFlat(path, extension).String())
-	} else {
-		t.entryChecksum.SetText(widgets.GenChecksumFilename(path, extension).String())
-	}
+	t.syncChecksumWithSource(true)
 
 	return nil
 }
@@ -138,13 +133,7 @@ func (t *GenerateTab) setupHandlers() {
 			}
 
 			t.entryDir.SetText(dir.String())
-
-			extension := t.cmbTxtAlgorithm.GetActiveID()
-			if t.chkBtnFlatPaths.GetActive() {
-				t.entryChecksum.SetText(widgets.GenChecksumFilenameFlat(dir, extension).String())
-			} else {
-				t.entryChecksum.SetText(widgets.GenChecksumFilename(dir, extension).String())
-			}
+			t.syncChecksumWithSource(true)
 		}
 	})
 
@@ -152,8 +141,13 @@ func (t *GenerateTab) setupHandlers() {
 		extension := t.cmbTxtAlgorithm.GetActiveID()
 		rawPath, _ := t.entryChecksum.GetText()
 		path := fs.NewOptionalCleanPath(rawPath)
+		wasAuto := path.IsZero() || path == t.autoChecksum
 		file := widgets.ChangeFileExtension(path, extension)
 		t.entryChecksum.SetText(file.String())
+
+		if wasAuto {
+			t.autoChecksum = file
+		}
 	}
 
 	syncAlgorithmFromPath := func() {
@@ -194,6 +188,7 @@ func (t *GenerateTab) setupHandlers() {
 	t.entryDir.Connect("changed", func() {
 		t.excludeRules = nil
 		t.updateExcludeLabel()
+		t.syncChecksumWithSource(false)
 	})
 	t.chkBtnFollowSymlinks.Connect("toggled", func() {
 		if err := t.saveSettings(); err != nil {
@@ -210,7 +205,7 @@ func (t *GenerateTab) setupHandlers() {
 			t.LogError("save generate settings", err)
 		}
 
-		t.updateChecksumPathForFlatMode()
+		t.syncChecksumWithSource(false)
 	})
 	t.chkBtnSkipHidden.Connect("toggled", func() {
 		if err := t.saveSettings(); err != nil {
@@ -667,28 +662,29 @@ func (t *GenerateTab) updateExcludeLabel() {
 	t.btnExclude.SetLabel(fmt.Sprintf("Exclude (%d)", len(t.excludeRules)))
 }
 
-func (t *GenerateTab) updateChecksumPathForFlatMode() {
+// syncChecksumWithSource derives the output path from the source unless the checksum field
+// holds a user-chosen path; force is set by an explicit source picker or drop, which always wins.
+func (t *GenerateTab) syncChecksumWithSource(force bool) {
 	inputRaw, _ := t.entryDir.GetText()
 	inputDir := fs.NewOptionalCleanPath(inputRaw)
 
-	if inputDir.IsZero() {
-		return
+	var suggested fs.CleanPath
+
+	if !inputDir.IsZero() {
+		extension := t.cmbTxtAlgorithm.GetActiveID()
+
+		if t.chkBtnFlatPaths.GetActive() {
+			suggested = widgets.GenChecksumFilenameFlat(inputDir, extension)
+		} else {
+			suggested = widgets.GenChecksumFilename(inputDir, extension)
+		}
 	}
 
-	extension := t.cmbTxtAlgorithm.GetActiveID()
-	checksumPath, _ := t.entryChecksum.GetText()
+	checksumRaw, _ := t.entryChecksum.GetText()
+	checksumPath := fs.NewOptionalCleanPath(checksumRaw)
 
-	var expected, opposite fs.CleanPath
-
-	if t.chkBtnFlatPaths.GetActive() {
-		expected = widgets.GenChecksumFilenameFlat(inputDir, extension)
-		opposite = widgets.GenChecksumFilename(inputDir, extension)
-	} else {
-		expected = widgets.GenChecksumFilename(inputDir, extension)
-		opposite = widgets.GenChecksumFilenameFlat(inputDir, extension)
-	}
-
-	if checksumPath == "" || checksumPath == opposite.String() {
-		t.entryChecksum.SetText(expected.String())
+	if force || checksumPath.IsZero() || checksumPath == t.autoChecksum {
+		t.entryChecksum.SetText(suggested.String())
+		t.autoChecksum = suggested
 	}
 }
