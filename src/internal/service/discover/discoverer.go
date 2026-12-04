@@ -265,7 +265,7 @@ func (d *Discoverer) run() {
 			return
 		}
 
-		if !d.emit(res) {
+		if !d.emitCommitted(res) {
 			d.err <- fmt.Errorf("discovering sources: %w", d.ctx.Err())
 			return
 		}
@@ -547,6 +547,19 @@ func (d *Discoverer) emit(res result.DiscoverResult) bool {
 	case <-d.ctx.Done():
 		return false
 	}
+}
+
+// emitCommitted delivers a processed entry after its filesystem mutation, if any. A successful
+// add, fix, or checksum removal already renamed the file, so its result must reach the consumer
+// even when the run was canceled before the send. Callers must drain Results until it closes.
+func (d *Discoverer) emitCommitted(res result.DiscoverResult) bool {
+	if !res.RenamedFrom.IsZero() {
+		d.resultCh <- res
+
+		return true
+	}
+
+	return d.emit(res)
 }
 
 // collectEntries resolves the configured sources into deduplicated files, recording the embedded
