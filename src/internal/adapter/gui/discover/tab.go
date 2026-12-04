@@ -53,6 +53,7 @@ func NewDiscoverTab(ctx context.Context, builder *gtk.Builder, window *gtk.Windo
 		TabBase: base.NewTabBase(ctx, builder, window, settings, widgets.NewDiscoverColumnConfig()),
 	}
 	tab.getWidgets()
+	widgets.InstallNaturalPathSort(tab.listStore, 1)
 	tab.getLabels()
 	tab.progressTracker = base.NewProgressTracker(
 		tab.Builder,

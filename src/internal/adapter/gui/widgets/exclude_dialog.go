@@ -529,6 +529,6 @@ func sortDirEntriesByDirFirst(inputDir fs.CleanPath, entries []os.DirEntry) {
 			return iDir
 		}
 
-		return entries[i].Name() < entries[j].Name()
+		return fs.NaturalCompare(entries[i].Name(), entries[j].Name()) < 0
 	})
 }

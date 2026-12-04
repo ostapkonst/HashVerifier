@@ -33,7 +33,7 @@ The window has four tabs:
 - **Hash** — hash a single file with one or more algorithms, with optional export via *Export hash*: the output name must carry the exported algorithm's extension, so the written line always verifies under the algorithm that produced it. Every supported algorithm is listed in the table with its digest width in bits; the checked ones come from the `hash.algorithms` setting. A file whose name carries an embedded checksum under the configured `discover.sources_dialog.name_format` (default: `filename [1a2b3c4d].ext`) has the CRC-32 row checked automatically and the checksum from its name placed into the search field when the file is picked with *Browse*, dropped onto the window, or opened from the launcher — the choice is saved, so it stays checked afterwards. The search field turns green when a computed hash matches it and red when hashes were computed but none of them matches; a file without an embedded checksum leaves the field unchanged. An invalid persisted format is reset to the built-in default when settings load; if an invalid value nevertheless reaches the Hash tab in memory, the lookup is skipped and a warning is logged.
 - **Discover** — scan files and directories for CRC-32 checksums embedded in names, then report, add, fix, or remove them.
 
-The active tab, window geometry, and each table's column order are saved automatically; sortable tables also save their sort state. In the Hash tab the selection column stays first. Tab order is read from `window.tab_order` in `settings.yaml`.
+The active tab, window geometry, and each table's column order are saved automatically; sortable tables also save their sort state. Path columns sort naturally, so `file2` precedes `file10`. In the Hash tab the selection column stays first. Tab order is read from `window.tab_order` in `settings.yaml`.
 
 > **Version.** The application version is shown in the GUI's *About* dialog, opened from the information icon at the right end of the header bar.
 
@@ -83,6 +83,8 @@ CLI mode is triggered by 2+ command-line tokens (flags count). The root persiste
 Algorithm is determined in this order: `--algorithm` flag → output file extension → `generate.algorithm` config setting.
 Settings `generate.follow_symbolic_links`, `generate.sort_paths`, `generate.skip_hidden` and `generate.flat_paths` are loaded from configuration file; their corresponding CLI flags override the config.
 An empty flag value (e.g. `--algorithm ""`) is treated as unset and falls back to the next source in the order above.
+
+> **Path sorting.** With `--sort-paths` enabled, paths are sorted naturally by component, so `file2` precedes `file10`; `--sort-paths=false` keeps the OS enumeration order.
 
 > **Symbolic link handling.** With `--follow-symbolic-links=true` (default), file symlinks are hashed as regular entries (hash of the target's content; the recorded path is the symlink's own name) and directory symlinks are descended into. With `--follow-symbolic-links=false`, symlink entries are excluded entirely: file symlinks are not listed, and directory symlinks are not descended into (like `tar` without `-h`). With following enabled, broken symlinks are reported as per-file failures (`FAILED` rows, counted as `Failures` in the footer, exit code `1`); with following disabled they are excluded silently. Non-regular files (FIFOs, sockets, devices) are always rejected as per-file failures in both modes.
 >

@@ -49,6 +49,7 @@ func NewVerifyTab(ctx context.Context, builder *gtk.Builder, window *gtk.Window,
 		TabBase: base.NewTabBase(ctx, builder, window, settings, widgets.NewVerifyColumnConfig()),
 	}
 	tab.getWidgets()
+	widgets.InstallNaturalPathSort(tab.listStore, 1)
 	tab.getLabels()
 	tab.progressTracker = base.NewProgressTracker(
 		tab.Builder,

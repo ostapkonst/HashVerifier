@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 
 	"github.com/karrick/godirwalk"
 
@@ -30,9 +31,9 @@ type WalkResult struct {
 
 // WalkDir lists files under path and honors ctx cancellation. followSymbolicLinks controls whether symlink
 // entries participate: when true, file symlinks are hashed and directory symlinks are descended into; when
-// false, symlink entries are excluded entirely. sortPaths=false lets godirwalk yield files in its native
-// (faster) order; broken symlinks are passed through for per-file hashing-guard classification. Other errors
-// halt the walk and surface as err.
+// false, symlink entries are excluded entirely. sortPaths=true returns files in natural component order;
+// false lets godirwalk yield them in its native (faster) order. Broken symlinks are passed through for
+// per-file hashing-guard classification. Other errors halt the walk and surface as err.
 func WalkDir(ctx context.Context, path fs.CleanPath, followSymbolicLinks, sortPaths bool) (WalkResult, error) {
 	var result WalkResult
 
@@ -100,6 +101,12 @@ func WalkDir(ctx context.Context, path fs.CleanPath, followSymbolicLinks, sortPa
 	if reRootEntries {
 		result.Files = reRootPaths(result.Files, root, path)
 		result.Skipped = reRootSkipped(result.Skipped, root, path)
+	}
+
+	if sortPaths {
+		sort.SliceStable(result.Files, func(i, j int) bool {
+			return fs.NaturalPathCompare(result.Files[i].String(), result.Files[j].String()) < 0
+		})
 	}
 
 	return result, nil

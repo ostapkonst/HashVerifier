@@ -62,6 +62,7 @@ func NewGenerateTab(ctx context.Context, builder *gtk.Builder, window *gtk.Windo
 		TabBase: base.NewTabBase(ctx, builder, window, settings, widgets.NewGenerateColumnConfig()),
 	}
 	tab.getWidgets()
+	widgets.InstallNaturalPathSort(tab.listStore, 2)
 	tab.getLabels()
 	tab.progressTracker = base.NewProgressTracker(
 		tab.Builder,

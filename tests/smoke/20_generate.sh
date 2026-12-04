@@ -34,6 +34,23 @@ smoke_generate() {
     CRC_APP=$(crc32 "data/ leading space.txt")
     expect_grep "SFV entry keeps leading whitespace + correct crc" out.sfv "data/ leading space\.txt $CRC_APP"
 
+    mkdir -p sortnested/dir2 sortnested/dir10
+    printf 'one\n' > sortnested/file1.txt
+    printf 'two\n' > sortnested/file2.txt
+    printf 'ten\n' > sortnested/file10.txt
+    printf 'nested-ten\n' > sortnested/dir2/file10.txt
+    printf 'nested-two\n' > sortnested/dir10/file2.txt
+    "$BIN" --no-config generate sortnested sortnested.sha256 > /dev/null 2>&1
+    expect_code "generate natural sort" 0 $?
+
+    NATURAL_ORDER=$(grep -oE '\*sortnested/[^ ]+' sortnested.sha256 | tr '\n' ' ')
+    EXPECTED_ORDER='*sortnested/dir2/file10.txt *sortnested/dir10/file2.txt *sortnested/file1.txt *sortnested/file2.txt *sortnested/file10.txt '
+    if [ "$NATURAL_ORDER" = "$EXPECTED_ORDER" ]; then
+        ok "natural path order"
+    else
+        bad "natural path order: got '$NATURAL_ORDER', want '$EXPECTED_ORDER'"
+    fi
+
     "$BIN" --no-config generate data bad.nope --algorithm .badalgo > /dev/null 2>&1
     expect_code "invalid algorithm rejected" 1 $?
 
