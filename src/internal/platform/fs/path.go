@@ -2,6 +2,7 @@ package fs
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 )
 
@@ -41,6 +42,26 @@ func CleanPathFromTrusted(raw string) CleanPath {
 	}
 
 	return CleanPath{value: filepath.Clean(raw)}
+}
+
+// AbsIfDotPath makes a path absolute when its final component is "." or "..", so callers can
+// derive siblings of relative dot directories; other paths are returned unchanged.
+func AbsIfDotPath(path CleanPath) (CleanPath, error) {
+	if path.IsZero() {
+		return CleanPath{}, nil
+	}
+
+	switch filepath.Base(path.String()) {
+	case ".", "..":
+		absolute, err := filepath.Abs(path.String())
+		if err != nil {
+			return CleanPath{}, fmt.Errorf("resolve dot path %q: %w", path.String(), err)
+		}
+
+		return CleanPathFromTrusted(absolute), nil
+	default:
+		return path, nil
+	}
 }
 
 // String returns the cleaned path.

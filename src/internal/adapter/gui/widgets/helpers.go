@@ -25,14 +25,19 @@ func ChangeFileExtension(filename fs.CleanPath, ext string) fs.CleanPath {
 	return fs.CleanPathFromTrusted(filenameWithoutExtension + ext)
 }
 
-// GenChecksumFilename returns directory+ext for hierarchical output; the zero CleanPath when
-// directory is a root path.
+// GenChecksumFilename returns directory+ext for hierarchical output, resolving relative dot
+// directories first; the zero CleanPath when directory is a root, zero, or cannot be resolved.
 func GenChecksumFilename(directory fs.CleanPath, ext string) fs.CleanPath {
-	if IsRootPath(directory) {
+	resolved, err := fs.AbsIfDotPath(directory)
+	if err != nil {
 		return fs.CleanPath{}
 	}
 
-	return fs.CleanPathFromTrusted(directory.String() + ext)
+	if IsRootPath(resolved) {
+		return fs.CleanPath{}
+	}
+
+	return fs.CleanPathFromTrusted(resolved.String() + ext)
 }
 
 // GenChecksumFilenameFlat returns directory/checksums+ext so flat output writes inside the source directory.

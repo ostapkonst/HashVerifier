@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/ostapkonst/HashVerifier/internal/platform/fs"
 )
@@ -29,29 +28,23 @@ func NewPathResolver() *PathResolver {
 // Resolve classifies path so the caller can route it to Generate, Verify, or Hash without re-doing the stat.
 //
 // An empty path means the caller has nothing to route — the GUI keeps the tab restored
-// from settings. "." and ".." are relative references to the current and parent directory
-// that the OS always resolves; we expand them to absolute paths so downstream code can
-// show a meaningful entryDir label and GenChecksumFilename does not treat them as roots.
+// from settings. Relative dot directories (".", "..", "../..") are expanded to absolute
+// paths so downstream code can show a meaningful entryDir label and derive a sibling output.
 func (pr *PathResolver) Resolve(path string) (PathType, fs.CleanPath, error) {
 	if path == "" {
 		return PathTypeInvalid, fs.CleanPath{}, nil
 	}
 
-	cleanPath := filepath.Clean(path)
-	if cleanPath == "." || cleanPath == ".." {
-		cwd, err := os.Getwd()
-		if err != nil {
-			return PathTypeInvalid, fs.CleanPath{}, fmt.Errorf("resolve current directory: %w", err)
-		}
+	cleanPath := fs.NewOptionalCleanPath(path)
 
-		if cleanPath == "." {
-			return PathTypeDirectory, fs.NewOptionalCleanPath(cwd), nil
-		}
-
-		return PathTypeDirectory, fs.NewOptionalCleanPath(filepath.Dir(cwd)), nil
+	resolved, err := fs.AbsIfDotPath(cleanPath)
+	if err != nil {
+		return PathTypeInvalid, fs.CleanPath{}, err
 	}
 
-	resolved := fs.NewOptionalCleanPath(cleanPath)
+	if resolved != cleanPath {
+		return PathTypeDirectory, resolved, nil
+	}
 
 	pathType, err := pr.ResolvePath(resolved)
 	if err != nil {
