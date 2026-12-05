@@ -60,7 +60,15 @@ func ShowFlatpakSandboxWarningDialog(parent *gtk.Window) bool {
 			accessibleList.WriteString("\n")
 		}
 	} else {
-		accessibleList.WriteString("Limited to specific folders\n")
+		accessibleList.WriteString("No host filesystem access listed.\n")
+	}
+
+	var fullHostAccess string
+
+	if appID := flatpak.GetAppID(); appID != "" {
+		fullHostAccess = "\n\n<b>Full host filesystem access (current user):</b>\n" +
+			"<tt>flatpak override --user --filesystem=host " + escapePangoMarkup(appID) + "</tt>\n" +
+			"Restart the application after changing permissions."
 	}
 
 	messageLabel.SetMarkup(
@@ -69,10 +77,14 @@ func ShowFlatpakSandboxWarningDialog(parent *gtk.Window) bool {
 			"<b>Current file system access:</b>\n" +
 			accessibleList.String() +
 			"\n<b>To access other locations:</b>\n" +
-			"Use a tool like <b>Flatseal</b> to grant additional permissions manually.",
+			"Use a tool like <b>Flatseal</b> to grant additional permissions manually." +
+			fullHostAccess,
 	)
 	messageLabel.SetXAlign(0)
 	messageLabel.SetYAlign(0)
+	messageLabel.SetSelectable(true)
+	messageLabel.SetLineWrap(true)
+	messageLabel.SetMaxWidthChars(80)
 
 	suppressCheckbox, err := gtk.CheckButtonNewWithLabel("Don't show this warning again")
 	if err != nil {

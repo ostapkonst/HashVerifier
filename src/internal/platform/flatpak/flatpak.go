@@ -1,4 +1,5 @@
-// Package flatpak detects the Flatpak runtime via /.flatpak-info and parses the [Context] filesystems= entry.
+// Package flatpak detects the Flatpak runtime via /.flatpak-info and parses the [Application]
+// name and [Context] filesystems entries.
 package flatpak
 
 import (
@@ -6,9 +7,11 @@ import (
 	"strings"
 )
 
+const flatpakInfoPath = "/.flatpak-info"
+
 // IsRunningInFlatpak reports whether the process is sandboxed via Flatpak.
 func IsRunningInFlatpak() bool {
-	info, err := os.Stat("/.flatpak-info")
+	info, err := os.Stat(flatpakInfoPath)
 	if err != nil {
 		return false
 	}
@@ -16,9 +19,19 @@ func IsRunningInFlatpak() bool {
 	return !info.IsDir()
 }
 
+// GetAppID returns the running application ID from [Application] name=, or "" when unavailable.
+func GetAppID() string {
+	data, err := os.ReadFile(flatpakInfoPath)
+	if err != nil {
+		return ""
+	}
+
+	return parseAppID(string(data))
+}
+
 // GetFilesystems returns the sandbox-exposed paths from [Context] filesystems=, or nil when unset.
 func GetFilesystems() []string {
-	data, err := os.ReadFile("/.flatpak-info")
+	data, err := os.ReadFile(flatpakInfoPath)
 	if err != nil {
 		return nil
 	}
@@ -48,4 +61,22 @@ func GetFilesystems() []string {
 	}
 
 	return filesystems
+}
+
+func parseAppID(data string) string {
+	inApplicationSection := false
+
+	for _, line := range strings.Split(data, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") {
+			inApplicationSection = line == "[Application]"
+			continue
+		}
+
+		if inApplicationSection && strings.HasPrefix(line, "name=") {
+			return strings.TrimSpace(strings.TrimPrefix(line, "name="))
+		}
+	}
+
+	return ""
 }
