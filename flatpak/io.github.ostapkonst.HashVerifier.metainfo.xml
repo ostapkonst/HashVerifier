@@ -41,8 +41,8 @@
     </screenshot>
   </screenshots>
   <branding>
-    <color type="primary" scheme_preference="light">#ff9899</color>
-    <color type="primary" scheme_preference="dark">#8b2316</color>
+    <color type="primary" scheme_preference="light">#a1cef7</color>
+    <color type="primary" scheme_preference="dark">#065094</color>
   </branding>
   <url type="homepage">https://github.com/ostapkonst/HashVerifier</url>
   <url type="bugtracker">https://github.com/ostapkonst/HashVerifier/issues</url>
