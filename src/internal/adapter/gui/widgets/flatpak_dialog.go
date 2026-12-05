@@ -67,8 +67,7 @@ func ShowFlatpakSandboxWarningDialog(parent *gtk.Window) bool {
 
 	if appID := flatpak.GetAppID(); appID != "" {
 		fullHostAccess = "\n\n<b>Full host filesystem access (current user):</b>\n" +
-			"<tt>flatpak override --user --filesystem=host " + escapePangoMarkup(appID) + "</tt>\n" +
-			"Restart the application after changing permissions."
+			"flatpak override --user --filesystem=host " + escapePangoMarkup(appID)
 	}
 
 	messageLabel.SetMarkup(
@@ -78,7 +77,8 @@ func ShowFlatpakSandboxWarningDialog(parent *gtk.Window) bool {
 			accessibleList.String() +
 			"\n<b>To access other locations:</b>\n" +
 			"Use a tool like <b>Flatseal</b> to grant additional permissions manually." +
-			fullHostAccess,
+			fullHostAccess +
+			"\n\nRestart the application after changing permissions.",
 	)
 	messageLabel.SetXAlign(0)
 	messageLabel.SetYAlign(0)

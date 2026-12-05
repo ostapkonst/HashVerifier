@@ -352,6 +352,10 @@ func (a *App) showFlatpakWarningIfNeeded() {
 		return
 	}
 
+	if flatpak.HasFullHostAccess() {
+		return
+	}
+
 	suppress := widgets.ShowFlatpakSandboxWarningDialog(a.window)
 	if !suppress {
 		return

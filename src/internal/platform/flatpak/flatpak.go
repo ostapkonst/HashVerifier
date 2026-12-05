@@ -29,6 +29,11 @@ func GetAppID() string {
 	return parseAppID(string(data))
 }
 
+// HasFullHostAccess reports whether [Context] filesystems= grants read-write access to the host.
+func HasFullHostAccess() bool {
+	return hasFullHostAccess(GetFilesystems())
+}
+
 // GetFilesystems returns the sandbox-exposed paths from [Context] filesystems=, or nil when unset.
 func GetFilesystems() []string {
 	data, err := os.ReadFile(flatpakInfoPath)
@@ -61,6 +66,16 @@ func GetFilesystems() []string {
 	}
 
 	return filesystems
+}
+
+func hasFullHostAccess(filesystems []string) bool {
+	for _, filesystem := range filesystems {
+		if filesystem == "host" {
+			return true
+		}
+	}
+
+	return false
 }
 
 func parseAppID(data string) string {
